@@ -1,4 +1,4 @@
 Manifest-Version: 1.0
-FMLCorePlugin: com.warfactory.ultimateweight.mixin.UltimateWeightLoadingPlugin
+FMLCorePlugin: com.wf.wfweight.mixin.UltimateWeightLoadingPlugin
 FMLCorePluginContainsFMLMod: true
 ForceLoadAsMod: true

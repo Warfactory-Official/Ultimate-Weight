@@ -1,1 +1,1 @@
-com.warfactory.ultimateweight.neoforge.kubejs.UltimateWeightKubeJSPlugin
+com.wf.wfweight.neoforge.kubejs.UltimateWeightKubeJSPlugin

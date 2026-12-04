@@ -31,7 +31,7 @@ installed is **never loaded** — so it is always safe to reference the target m
 
 ## The `@CompatPlugin` annotation
 
-`com.warfactory.ultimateweight.api.CompatPlugin`
+`com.wf.wfweight.api.CompatPlugin`
 
 | Field          | Type       | Default | Meaning |
 |----------------|------------|---------|---------|
@@ -61,12 +61,12 @@ a drawer block…), implement `IWeightCompatProvider` and annotate it. **Nothing
 bootstrap auto-registers any annotated `IWeightCompatProvider`.
 
 ```java
-package com.warfactory.ultimateweight.v1201.compat;
+package com.wf.wfweight.v1201.compat;
 
-import com.warfactory.ultimateweight.api.CompatPlugin;
-import com.warfactory.ultimateweight.api.IWeightCompatProvider;
-import com.warfactory.ultimateweight.core.WeightResolutionContext;
-import com.warfactory.ultimateweight.v1201.WeightViews1201;
+import com.wf.wfweight.api.CompatPlugin;
+import com.wf.wfweight.api.IWeightCompatProvider;
+import com.wf.wfweight.core.WeightResolutionContext;
+import com.wf.wfweight.v1201.WeightViews1201;
 import net.minecraft.world.item.ItemStack;
 import java.util.OptionalDouble;
 

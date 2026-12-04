@@ -16,7 +16,7 @@ import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 
-group = "warfactory.ultimateweight"
+group = "com.wf.wfweight"
 version = providers.gradleProperty("modVersion").orElse("1.0.0").get()
 
 prism {
@@ -141,7 +141,7 @@ prism {
     // Legacy Forge 1.12.2
     version("1.12.2") {
         legacyForge {
-            coreMod("com.warfactory.ultimateweight.mixin.UltimateWeightLoadingPlugin")
+            coreMod("com.wf.wfweight.mixin.UltimateWeightLoadingPlugin")
             mcVersion = "1.12.2"
             forgeVersion = "14.23.5.2847"
             mappingChannel = "stable"
@@ -240,7 +240,7 @@ project(":1.21.1:neoforge") {
             publications {
                 create<org.gradle.api.publish.maven.MavenPublication>("mavenJava") {
                     from(components["java"])
-                    groupId = "warfactory.ultimateweight"
+                    groupId = "com.wf.wfweight"
                     artifactId = "wfweight-1.21.1-neoforge"
                     version = rootProject.version.toString().let { if (it.endsWith("-SNAPSHOT")) it else "$it-SNAPSHOT" }
                 }

@@ -1,0 +1,59 @@
+package com.wf.wfweight.v1122.compat;
+
+import com.wf.wfweight.api.CompatPlugin;
+import com.wf.wfweight.api.IWeightCompatProvider;
+import com.wf.wfweight.core.WeightResolutionContext;
+import com.wf.wfweight.v1122.WeightViews1122;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+
+import java.util.OptionalDouble;
+
+@SuppressWarnings("unused")
+@CompatPlugin(requiredMods = "travelersbackpack")
+public final class TravelersBackpackWeightPatch1122 implements IWeightCompatProvider {
+    private static final String ITEM_ID = "travelersbackpack:travelers_backpack";
+    private static final String ITEMS = "Items";
+    private static final double EPSILON = 0.000001D;
+
+    @Override
+    public OptionalDouble getUnitWeight(Object rawStack) {
+        if (!(rawStack instanceof ItemStack)) {
+            return OptionalDouble.empty();
+        }
+
+        ItemStack stack = (ItemStack) rawStack;
+        if (stack.isEmpty() || stack.getItem().getRegistryName() == null || !ITEM_ID.equals(stack.getItem().getRegistryName().toString())) {
+            return OptionalDouble.empty();
+        }
+
+        int depth = WeightResolutionContext.currentDepth();
+        if (depth >= WeightViews1122.maxNestedDepth()) {
+            return OptionalDouble.empty();
+        }
+
+        NBTTagCompound tag = stack.getTagCompound();
+        if (tag == null || !tag.hasKey(ITEMS, 9)) {
+            return OptionalDouble.empty();
+        }
+
+        double total = 0.0D;
+        NBTTagList items = tag.getTagList(ITEMS, 10);
+        for (int index = 0; index < items.tagCount(); index++) {
+            ItemStack nested = new ItemStack(items.getCompoundTagAt(index));
+            if (!nested.isEmpty()) {
+                total += WeightViews1122.stackWeight(nested, depth + 1);
+            }
+        }
+
+        return total > EPSILON
+            ? OptionalDouble.of(WeightViews1122.configuredWeightOf(stack, depth) + total)
+            : OptionalDouble.empty();
+    }
+
+    @Override
+    public int getPriority() {
+        return 200;
+    }
+}

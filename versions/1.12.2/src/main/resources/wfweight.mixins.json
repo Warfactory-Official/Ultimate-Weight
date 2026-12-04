@@ -1,6 +1,6 @@
 {
   "required": true,
-  "package": "com.warfactory.ultimateweight.mixin",
+  "package": "com.wf.wfweight.mixin",
   "refmap": "wfweight.refmap.json",
   "compatibilityLevel": "JAVA_8",
   "minVersion": "0.8",
