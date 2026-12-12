@@ -58,8 +58,8 @@ public final class UltimateWeightCommon {
      * {@link #applySyncedConfig(String)} instead so they do not re-run their own scripts on top of
      * the already-finalized config.
      */
-    public static synchronized UltimateWeightServices applyLocalConfig(String yamlText) {
-        BASE_CONFIG.set(requireConfigLoader().load(yamlText));
+    public static synchronized UltimateWeightServices applyLocalConfig(String configText) {
+        BASE_CONFIG.set(requireConfigLoader().load(configText));
         return rebuildActiveServices();
     }
 
@@ -67,8 +67,8 @@ public final class UltimateWeightCommon {
      * Installs a config received from the server as the active config verbatim. The server has
      * already applied its own scripting overlay, so the client must not overlay again.
      */
-    public static UltimateWeightServices applySyncedConfig(String yamlText) {
-        return replaceServices(requireConfigLoader().load(yamlText));
+    public static UltimateWeightServices applySyncedConfig(String configText) {
+        return replaceServices(requireConfigLoader().load(configText));
     }
 
     /**

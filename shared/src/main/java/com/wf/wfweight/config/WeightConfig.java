@@ -128,9 +128,6 @@ public final class WeightConfig {
                 }
             }
         }
-        if (copy.isEmpty()) {
-            copy.addAll(defaults().thresholds());
-        }
         Collections.sort(copy, new Comparator<ThresholdRule>() {
             @Override
             public int compare(ThresholdRule left, ThresholdRule right) {
@@ -434,9 +431,6 @@ public final class WeightConfig {
                     copy.add(penalty);
                 }
             }
-        }
-        if (copy.isEmpty()) {
-            copy.addAll(Stamina.defaults().penalties());
         }
         Collections.sort(copy, new Comparator<UsagePenaltyRule>() {
             @Override

@@ -1,9 +1,12 @@
 package com.wf.wfweight.v1201;
 
+import com.electronwill.nightconfig.core.Config;
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import com.electronwill.nightconfig.toml.TomlFormat;
+import com.electronwill.nightconfig.toml.TomlParser;
+import com.electronwill.nightconfig.toml.TomlWriter;
 import com.wf.wfweight.config.*;
 import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
-import org.yaml.snakeyaml.DumperOptions;
-import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public final class WeightConfigLoader1201 implements IConfigLoader {
-    public static final String FILE_NAME = "weight_config_modern.yaml";
+    public static final String FILE_NAME = "weight_config_modern.toml";
 
     @Override
     public String bundledResource() {
@@ -22,40 +25,29 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
 
     @Override
     public WeightConfig loadBundled() {
-        InputStream stream = WeightConfigLoader1201.class.getClassLoader().getResourceAsStream(FILE_NAME);
-        if (stream == null) {
-            return defaults();
-        }
-        try {
+        try (InputStream stream = openBundled()) {
             return load(stream);
         } catch (IOException exception) {
             throw new IllegalStateException("Failed to load bundled config " + FILE_NAME, exception);
         }
     }
 
+    public static InputStream openBundled() {
+        return Objects.requireNonNull(
+            WeightConfigLoader1201.class.getClassLoader().getResourceAsStream(FILE_NAME),
+            FILE_NAME
+        );
+    }
+
     @Override
     public WeightConfig load(String text) {
-        if (text == null || text.trim().isEmpty()) {
-            return defaults();
-        }
-        Object rootObject = new Yaml().load(text);
-        if (!(rootObject instanceof Map)) {
-            return defaults();
-        }
-        return read(mapValue(rootObject));
+        return read(mapValue(new TomlParser().parse(text)));
     }
 
     @Override
     public WeightConfig load(InputStream stream) throws IOException {
-        Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8);
-        try {
-            Object rootObject = new Yaml().load(reader);
-            if (!(rootObject instanceof Map)) {
-                return defaults();
-            }
-            return read(mapValue(rootObject));
-        } finally {
-            reader.close();
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            return read(mapValue(new TomlParser().parse(reader)));
         }
     }
 
@@ -72,15 +64,29 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
         root.put("overweightDamage", overweightDamageMap(config));
         root.put("stamina", staminaMap(config));
 
-        DumperOptions options = new DumperOptions();
-        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
-        options.setPrettyFlow(true);
-        options.setIndent(2);
-        return new Yaml(options).dump(root);
+        return new TomlWriter().writeToString((Config) tomlValue(root));
+    }
+
+    private static Object tomlValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Config config = Config.of(LinkedHashMap::new, TomlFormat.instance());
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                config.set(Collections.singletonList(entry.getKey().toString()), tomlValue(entry.getValue()));
+            }
+            return config;
+        }
+        if (value instanceof List<?> list) {
+            ArrayList<Object> result = new ArrayList<Object>(list.size());
+            for (Object element : list) {
+                result.add(tomlValue(element));
+            }
+            return result;
+        }
+        return value;
     }
 
     private static WeightConfig read(Map<String, Object> root) {
-        WeightConfig defaults = defaults();
+        WeightConfig defaults = WeightConfig.defaults();
         WeightConfig.Precision defaultPrecision = defaults.precision();
         Map<String, Object> precision = mapValue(root.get("precision"));
         Map<String, Object> limits = mapValue(root.get("limits"));
@@ -102,9 +108,9 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
             longValue(limits, "fullScanIntervalTicks", defaults.fullScanIntervalTicks()),
             doubleValue(limits, "defaultCarryCapacityKg", defaults.defaultCarryCapacityKg()),
             doubleValue(limits, "hardLockWeightKg", defaults.hardLockWeightKg()),
-            resolverRules(rules, defaults.resolverRules()),
-            inventoryGroups(groupLimits, defaults.inventoryGroupRules()),
-            equipmentBonuses(equipmentBonuses, defaults.equipmentBonusRules()),
+            resolverRules(rules),
+            inventoryGroups(groupLimits),
+            equipmentBonuses(equipmentBonuses),
             thresholdRules(movement, defaults.thresholds()),
             new WeightConfig.FallDamage(
                 booleanValue(fallDamage, "enabled", defaults.fallDamage().enabled()),
@@ -166,33 +172,8 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
         );
     }
 
-    private static WeightConfig defaults() {
+    private static WeightResolverRules resolverRules(Map<String, Object> rules) {
         WeightResolverRules.Builder builder = new WeightResolverRules.Builder();
-        builder.putExact("minecraft:water_bucket", 0, 4.5D);
-        builder.putExact("minecraft:lava_bucket", 0, 4.8D);
-        builder.putExact("minecraft:shield", 0, 5.0D);
-        builder.putExact("minecraft:elytra", 0, 6.0D);
-        builder.putMatch("minecraft:planks", 0.45D);
-        builder.putMatch("minecraft:logs", 2.4D);
-        builder.putMatch("c:ingots/iron", 0.9D);
-        builder.putMatch("forge:ingots/iron", 0.9D);
-        builder.putMatch("c:ingots/copper", 0.85D);
-        builder.putMatch("forge:ingots/copper", 0.85D);
-        builder.putMatch("c:ingots/gold", 1.3D);
-        builder.putMatch("forge:ingots/gold", 1.3D);
-        builder.putMatch("c:gems/diamond", 0.35D);
-        builder.putMatch("forge:gems/diamond", 0.35D);
-        builder.putMatch("c:gems/emerald", 0.32D);
-        builder.putMatch("forge:gems/emerald", 0.32D);
-        builder.putMatch("c:dusts/redstone", 0.05D);
-        builder.putMatch("forge:dusts/redstone", 0.05D);
-        builder.putMatch("minecraft:coals", 0.25D);
-        return WeightConfig.defaults(builder.build());
-    }
-
-    private static WeightResolverRules resolverRules(Map<String, Object> rules, WeightResolverRules fallback) {
-        WeightResolverRules.Builder builder = new WeightResolverRules.Builder();
-        copyRules(builder, fallback);
 
         Map<String, Object> exact = mapValue(rules.get("exact"));
         for (Map.Entry<String, Object> entry : exact.entrySet()) {
@@ -221,9 +202,8 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
         return builder.build();
     }
 
-    private static InventoryGroupRules inventoryGroups(Map<String, Object> groups, InventoryGroupRules fallback) {
+    private static InventoryGroupRules inventoryGroups(Map<String, Object> groups) {
         InventoryGroupRules.Builder builder = new InventoryGroupRules.Builder();
-        copyGroups(builder, fallback);
         for (Map.Entry<String, Object> entry : groups.entrySet()) {
             String groupId = entry.getKey();
             Map<String, Object> group = mapValue(entry.getValue());
@@ -244,9 +224,8 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
         return builder.build();
     }
 
-    private static EquipmentBonusRules equipmentBonuses(Map<String, Object> bonuses, EquipmentBonusRules fallback) {
+    private static EquipmentBonusRules equipmentBonuses(Map<String, Object> bonuses) {
         EquipmentBonusRules.Builder builder = new EquipmentBonusRules.Builder();
-        copyEquipmentBonuses(builder, fallback);
 
         Map<String, Object> exact = mapValue(bonuses.get("exact"));
         for (Map.Entry<String, Object> entry : exact.entrySet()) {
@@ -264,52 +243,6 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
             }
         }
         return builder.build();
-    }
-
-    private static void copyRules(WeightResolverRules.Builder builder, WeightResolverRules rules) {
-        Object2DoubleOpenHashMap<String> exact = rules.exactWeights();
-        for (String key : exact.keySet()) {
-            builder.putExactKey(key, exact.getDouble(key));
-        }
-        Object2DoubleOpenHashMap<String> wildcard = rules.wildcardWeights();
-        for (String key : wildcard.keySet()) {
-            builder.putWildcardKey(key, wildcard.getDouble(key));
-        }
-        Object2DoubleOpenHashMap<String> matches = rules.matchWeights();
-        for (String key : matches.keySet()) {
-            builder.putMatchKey(key, matches.getDouble(key));
-        }
-    }
-
-    private static void copyGroups(InventoryGroupRules.Builder builder, InventoryGroupRules rules) {
-        for (InventoryGroupRules.GroupDefinition definition : rules.definitions()) {
-            builder.define(definition.id(), definition.label(), definition.limit());
-        }
-        for (Map.Entry<String, List<String>> entry : rules.exactMatches().entrySet()) {
-            for (String groupId : entry.getValue()) {
-                String key = stripModernExactKey(entry.getKey());
-                builder.addExact(groupId, key, 0);
-            }
-        }
-        for (Map.Entry<String, List<String>> entry : rules.wildcardMatches().entrySet()) {
-            for (String groupId : entry.getValue()) {
-                builder.addWildcard(groupId, entry.getKey());
-            }
-        }
-        for (Map.Entry<String, List<String>> entry : rules.dictionaryMatches().entrySet()) {
-            for (String groupId : entry.getValue()) {
-                builder.addMatch(groupId, entry.getKey());
-            }
-        }
-    }
-
-    private static void copyEquipmentBonuses(EquipmentBonusRules.Builder builder, EquipmentBonusRules rules) {
-        for (Map.Entry<String, EquipmentBonusRules.EquipmentBonus> entry : rules.exactBonuses().entrySet()) {
-            builder.putExact(stripModernExactKey(entry.getKey()), 0, entry.getValue());
-        }
-        for (Map.Entry<String, EquipmentBonusRules.EquipmentBonus> entry : rules.wildcardBonuses().entrySet()) {
-            builder.putWildcardKey(entry.getKey(), entry.getValue());
-        }
     }
 
     private static Map<String, Object> precisionMap(WeightConfig config) {
@@ -468,7 +401,7 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
                 );
             }
         }
-        return thresholds.isEmpty() ? fallback : thresholds;
+        return thresholds;
     }
 
     private static List<WeightConfig.UsagePenaltyRule> staminaPenaltyRules(
@@ -493,10 +426,17 @@ public final class WeightConfigLoader1201 implements IConfigLoader {
                 );
             }
         }
-        return penalties.isEmpty() ? fallback : penalties;
+        return penalties;
     }
 
     private static Map<String, Object> mapValue(Object value) {
+        if (value instanceof UnmodifiableConfig config) {
+            LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
+            for (UnmodifiableConfig.Entry entry : config.entrySet()) {
+                result.put(entry.getKey(), entry.getRawValue());
+            }
+            return result;
+        }
         if (!(value instanceof Map)) {
             return Collections.emptyMap();
         }

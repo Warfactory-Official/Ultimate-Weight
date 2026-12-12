@@ -11,7 +11,7 @@ import dev.latvian.mods.kubejs.script.BindingRegistry;
  * <p>KubeJS 7.x (1.21) replaced the {@code KubeJSPlugin} abstract class + {@code BindingsEvent} with
  * a {@code KubeJSPlugin} interface whose {@code registerBindings} takes a {@link BindingRegistry}.
  * The behaviour is unchanged from the 1.20.1 plugin: it binds a global {@code WeightConfig} object
- * into startup scripts, where every method overrides the matching on-disk YAML value (and anything
+ * into startup scripts, where every method overrides the matching on-disk TOML value (and anything
  * left untouched keeps its config value). Bindings are registered before the startup scripts run, so
  * accumulated edits are reset here and each call re-applies the overlay eagerly.
  *

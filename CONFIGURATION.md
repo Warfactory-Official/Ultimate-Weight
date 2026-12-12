@@ -1,11 +1,11 @@
 # Configuration Reference
 
-`WarFactory Ultimate Weight` uses version-specific configuration files.
+| Minecraft | File | Format |
+|---|---|---|
+| `1.12.2` (maintenance, no new builds) | `config/wfweight/weight_config_1_12.yaml` | YAML |
+| `1.20.1`, `1.21.1` | `config/wfweight/weight_config_modern.toml` | TOML |
 
-- `1.12.2` uses `config/wfweight/weight_config_1_12.yaml`
-- `1.20.1` uses `config/wfweight/weight_config_modern.yaml`
-
-There is no unified parser between legacy and modern Minecraft versions. The file formats are intentionally different where the game model is different.
+Examples below are TOML; `1.12.2` uses the same keys in YAML (see Legacy sections).
 
 ## Contents
 
@@ -28,6 +28,8 @@ The server configuration is authoritative.
 - On multiplayer servers, the server sends the active configuration to clients.
 - Client HUD and tooltip behavior follow the synced server config while connected.
 - Local config files are loaded again after disconnect.
+- Missing file => shipped default copied to `config/wfweight/`, then read like any edited file.
+- Modern: config-folder file authoritative. Shipped defaults never merged in; entry deleted from `rules`, `groupLimits`, `equipmentBonuses`, `movement.thresholds`, `stamina.penalties` stays deleted. Absent scalar key => built-in default.
 
 Both config files share the same top-level section layout:
 
@@ -70,11 +72,11 @@ These sections exist in both config formats.
 
 Controls formatting only. It does not affect calculations.
 
-```yaml
-precision:
-  hudDecimals: 1
-  tooltipDecimals: 1
-  stackDecimals: 2
+```toml
+[precision]
+hudDecimals = 1
+tooltipDecimals = 1
+stackDecimals = 2
 ```
 
 Fields:
@@ -90,12 +92,12 @@ Fields:
 
 Controls global carry limits and full-scan safety.
 
-```yaml
-limits:
-  defaultCarryCapacityKg: 120.0
-  hardLockWeightKg: 220.0
-  enableFailsafeFullScan: false
-  fullScanIntervalTicks: 600
+```toml
+[limits]
+defaultCarryCapacityKg = 120.0
+hardLockWeightKg = 220.0
+enableFailsafeFullScan = false
+fullScanIntervalTicks = 600
 ```
 
 Fields:
@@ -119,21 +121,26 @@ Behavior:
 
 Controls slowdown and jump penalties by load percentage.
 
-```yaml
-movement:
-  thresholds:
-    - percent: 0.5
-      speedMultiplier: 0.92
-      jumpMultiplier: 0.96
-    - percent: 0.75
-      speedMultiplier: 0.78
-      jumpMultiplier: 0.86
-    - percent: 1.0
-      speedMultiplier: 0.55
-      jumpMultiplier: 0.65
-    - percent: 1.2
-      speedMultiplier: 0.18
-      jumpMultiplier: 0.25
+```toml
+[[movement.thresholds]]
+percent = 0.5
+speedMultiplier = 0.92
+jumpMultiplier = 0.96
+
+[[movement.thresholds]]
+percent = 0.75
+speedMultiplier = 0.78
+jumpMultiplier = 0.86
+
+[[movement.thresholds]]
+percent = 1.0
+speedMultiplier = 0.55
+jumpMultiplier = 0.65
+
+[[movement.thresholds]]
+percent = 1.2
+speedMultiplier = 0.18
+jumpMultiplier = 0.25
 ```
 
 Fields:
@@ -156,13 +163,13 @@ Behavior:
 
 Controls additional fall damage caused by high load.
 
-```yaml
-fallDamage:
-  enabled: true
-  startLoadPercent: 0.85
-  extraDamageMultiplierPerLoadPercent: 1.2
-  hardLockMultiplierBonus: 0.75
-  maxDamageMultiplier: 3.5
+```toml
+[fallDamage]
+enabled = true
+startLoadPercent = 0.85
+extraDamageMultiplierPerLoadPercent = 1.2
+hardLockMultiplierBonus = 0.75
+maxDamageMultiplier = 3.5
 ```
 
 Fields:
@@ -183,16 +190,16 @@ Fields:
 Periodically damages players who are severely overweight. **Disabled by default**, so existing
 worlds keep their behavior until a pack opts in.
 
-```yaml
-overweightDamage:
-  enabled: false
-  startLoadPercent: 1.2
-  damagePerInterval: 1.0
-  extraDamagePerLoadPercent: 2.0
-  hardLockDamageBonus: 1.0
-  maxDamagePerInterval: 6.0
-  intervalTicks: 40
-  minHealth: 0.0
+```toml
+[overweightDamage]
+enabled = false
+startLoadPercent = 1.2
+damagePerInterval = 1.0
+extraDamagePerLoadPercent = 2.0
+hardLockDamageBonus = 1.0
+maxDamagePerInterval = 6.0
+intervalTicks = 40
+minHealth = 0.0
 ```
 
 Fields:
@@ -232,25 +239,32 @@ Behavior:
 
 Controls sprint drain, jump drain, regeneration, exhaustion, and weight-scaled stamina use.
 
-```yaml
-stamina:
-  totalStamina: 100.0
-  sprintStaminaLossRate: 0.1
-  jumpStaminaLoss: 2.0
-  staminaGainRate: 0.08
-  exhaustionThreshold: 1.0
-  recoveryPercent: 0.3
-  drainWhileRunning: true
-  drainOnJump: true
-  penalties:
-    - percent: 0.5
-      useMultiplier: 1.1
-    - percent: 0.75
-      useMultiplier: 1.35
-    - percent: 1.0
-      useMultiplier: 1.7
-    - percent: 1.2
-      useMultiplier: 2.2
+```toml
+[stamina]
+totalStamina = 100.0
+sprintStaminaLossRate = 0.1
+jumpStaminaLoss = 2.0
+staminaGainRate = 0.08
+exhaustionThreshold = 1.0
+recoveryPercent = 0.3
+drainWhileRunning = true
+drainOnJump = true
+
+[[stamina.penalties]]
+percent = 0.5
+useMultiplier = 1.1
+
+[[stamina.penalties]]
+percent = 0.75
+useMultiplier = 1.35
+
+[[stamina.penalties]]
+percent = 1.0
+useMultiplier = 1.7
+
+[[stamina.penalties]]
+percent = 1.2
+useMultiplier = 2.2
 ```
 
 Fields:
@@ -346,18 +360,19 @@ Behavior:
 
 ## Modern `1.20.1+` Rules
 
-Modern uses flattened ids and item tags.
+Modern uses flattened ids and item tags. Ids contain `:` => quoted TOML keys.
 
-```yaml
-rules:
-  exact:
-    minecraft:water_bucket: 4.5
-    minecraft:elytra: 6.0
-  wildcards: {}
-  tags:
-    minecraft:planks: 0.45
-    forge:ingots/iron: 0.9
-    c:gems/diamond: 0.35
+```toml
+[rules.exact]
+"minecraft:water_bucket" = 4.5
+"minecraft:elytra" = 6.0
+
+[rules.wildcards]
+
+[rules.tags]
+"minecraft:planks" = 0.45
+"forge:ingots/iron" = 0.9
+"c:gems/diamond" = 0.35
 ```
 
 ### `rules.exact`
@@ -434,17 +449,13 @@ groupLimits:
 
 ### Modern format
 
-```yaml
-groupLimits:
-  fragile_supplies:
-    label: Fragile Supplies
-    limit: 10
-    exact:
-      - minecraft:potion
-    wildcards: []
-    tags:
-      - minecraft:leaves
-      - forge:potions
+```toml
+[groupLimits.fragile_supplies]
+label = "Fragile Supplies"
+limit = 10
+exact = ["minecraft:potion"]
+wildcards = []
+tags = ["minecraft:leaves", "forge:potions"]
 ```
 
 Fields:
@@ -492,37 +503,27 @@ groupLimits:
 
 Modern `1.20.1+` medicine and explosives caps:
 
-```yaml
-groupLimits:
-  field_medicine:
-    label: Field Medicine
-    limit: 12
-    exact:
-      - minecraft:potion
-      - minecraft:splash_potion
-      - minecraft:lingering_potion
-    wildcards: []
-    tags:
-      - c:golden_apples
-      - forge:golden_apples
+```toml
+[groupLimits.field_medicine]
+label = "Field Medicine"
+limit = 12
+exact = ["minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion"]
+wildcards = []
+tags = ["c:golden_apples", "forge:golden_apples"]
 
-  explosives:
-    label: Explosives
-    limit: 48
-    exact:
-      - minecraft:tnt
-      - minecraft:end_crystal
-    wildcards: []
-    tags:
-      - c:gunpowder
-      - forge:gunpowder
+[groupLimits.explosives]
+label = "Explosives"
+limit = 48
+exact = ["minecraft:tnt", "minecraft:end_crystal"]
+wildcards = []
+tags = ["c:gunpowder", "forge:gunpowder"]
 ```
 
 Combined behavior example:
 
 - If `explosives.limit` is `48`, then `32` TNT plus `16` gunpowder is allowed.
 - Trying to add one more matching explosive item is blocked.
-- If a worn item grants `groupLimits.explosives: 16`, the effective cap becomes `64`.
+- If a worn item grants `groupLimits.explosives = 16`, the effective cap becomes `64`.
 
 Behavior:
 
@@ -568,19 +569,16 @@ equipmentBonuses:
 
 ### Modern format
 
-```yaml
-equipmentBonuses:
-  exact:
-    minecraft:diamond_chestplate:
-      carryCapacityKg: 25.0
-      stamina: 10.0
-      groupLimits:
-        fragile_supplies: 5
-  wildcards:
-    minecraft:elytra:
-      carryCapacityKg: 0.0
-      stamina: 15.0
-      groupLimits: {}
+```toml
+[equipmentBonuses.exact."minecraft:diamond_chestplate"]
+carryCapacityKg = 25.0
+stamina = 10.0
+groupLimits = { fragile_supplies = 5 }
+
+[equipmentBonuses.wildcards."minecraft:elytra"]
+carryCapacityKg = 0.0
+stamina = 15.0
+groupLimits = {}
 ```
 
 Fields:
@@ -620,32 +618,27 @@ equipmentBonuses:
 
 Modern `1.20.1+` armor bonuses:
 
-```yaml
-equipmentBonuses:
-  exact:
-    minecraft:netherite_chestplate:
-      carryCapacityKg: 35.0
-      stamina: 12.0
-      groupLimits:
-        explosives: 16
+```toml
+[equipmentBonuses.exact."minecraft:netherite_chestplate"]
+carryCapacityKg = 35.0
+stamina = 12.0
+groupLimits = { explosives = 16 }
 
-    minecraft:turtle_helmet:
-      carryCapacityKg: 5.0
-      stamina: 8.0
-      groupLimits:
-        field_medicine: 2
+[equipmentBonuses.exact."minecraft:turtle_helmet"]
+carryCapacityKg = 5.0
+stamina = 8.0
+groupLimits = { field_medicine = 2 }
 
-  wildcards:
-    minecraft:elytra:
-      carryCapacityKg: 0.0
-      stamina: 20.0
-      groupLimits: {}
+[equipmentBonuses.wildcards."minecraft:elytra"]
+carryCapacityKg = 0.0
+stamina = 20.0
+groupLimits = {}
 ```
 
 Stacking example:
 
-- A player with `limits.defaultCarryCapacityKg: 120.0`, a `+35.0` chestplate, and a `+5.0` helmet has `160.0` effective carry capacity.
-- If both items add to the same group, their bonuses stack. `explosives: 16` plus `explosives: 8` becomes `24`.
+- A player with `limits.defaultCarryCapacityKg = 120.0`, a `+35.0` chestplate, and a `+5.0` helmet has `160.0` effective carry capacity.
+- If both items add to the same group, their bonuses stack. `explosives = 16` plus `explosives = 8` becomes `24`.
 - Equipment bonuses only apply while the item is actually equipped in a supported slot.
 
 Behavior:
@@ -789,87 +782,86 @@ stamina:
 
 ### Example Modern Config
 
-```yaml
-precision:
-  hudDecimals: 1
-  tooltipDecimals: 1
-  stackDecimals: 2
+```toml
+[precision]
+hudDecimals = 1
+tooltipDecimals = 1
+stackDecimals = 2
 
-limits:
-  defaultCarryCapacityKg: 120.0
-  hardLockWeightKg: 220.0
-  enableFailsafeFullScan: false
-  fullScanIntervalTicks: 600
+[limits]
+defaultCarryCapacityKg = 120.0
+hardLockWeightKg = 220.0
+enableFailsafeFullScan = false
+fullScanIntervalTicks = 600
 
-rules:
-  exact:
-    minecraft:potion: 0.6
-    minecraft:diamond_chestplate: 8.0
-  wildcards: {}
-  tags:
-    minecraft:leaves: 0.15
-    forge:potions: 0.6
+[rules.exact]
+"minecraft:potion" = 0.6
+"minecraft:diamond_chestplate" = 8.0
 
-groupLimits:
-  fragile_supplies:
-    label: Fragile Supplies
-    limit: 10
-    exact:
-      - minecraft:potion
-    wildcards: []
-    tags:
-      - minecraft:leaves
-      - forge:potions
+[rules.wildcards]
 
-equipmentBonuses:
-  exact:
-    minecraft:diamond_chestplate:
-      carryCapacityKg: 25.0
-      stamina: 10.0
-      groupLimits:
-        fragile_supplies: 5
-  wildcards: {}
+[rules.tags]
+"minecraft:leaves" = 0.15
+"forge:potions" = 0.6
 
-movement:
-  thresholds:
-    - percent: 0.5
-      speedMultiplier: 0.92
-      jumpMultiplier: 0.96
-    - percent: 1.0
-      speedMultiplier: 0.55
-      jumpMultiplier: 0.65
+[groupLimits.fragile_supplies]
+label = "Fragile Supplies"
+limit = 10
+exact = ["minecraft:potion"]
+wildcards = []
+tags = ["minecraft:leaves", "forge:potions"]
 
-fallDamage:
-  enabled: true
-  startLoadPercent: 0.85
-  extraDamageMultiplierPerLoadPercent: 1.2
-  hardLockMultiplierBonus: 0.75
-  maxDamageMultiplier: 3.5
+[equipmentBonuses.exact."minecraft:diamond_chestplate"]
+carryCapacityKg = 25.0
+stamina = 10.0
+groupLimits = { fragile_supplies = 5 }
 
-overweightDamage:
-  enabled: false
-  startLoadPercent: 1.2
-  damagePerInterval: 1.0
-  extraDamagePerLoadPercent: 2.0
-  hardLockDamageBonus: 1.0
-  maxDamagePerInterval: 6.0
-  intervalTicks: 40
-  minHealth: 0.0
+[equipmentBonuses.wildcards]
 
-stamina:
-  totalStamina: 100.0
-  sprintStaminaLossRate: 0.1
-  jumpStaminaLoss: 2.0
-  staminaGainRate: 0.08
-  exhaustionThreshold: 1.0
-  recoveryPercent: 0.3
-  drainWhileRunning: true
-  drainOnJump: true
-  penalties:
-    - percent: 0.5
-      useMultiplier: 1.1
-    - percent: 1.0
-      useMultiplier: 1.7
+[[movement.thresholds]]
+percent = 0.5
+speedMultiplier = 0.92
+jumpMultiplier = 0.96
+
+[[movement.thresholds]]
+percent = 1.0
+speedMultiplier = 0.55
+jumpMultiplier = 0.65
+
+[fallDamage]
+enabled = true
+startLoadPercent = 0.85
+extraDamageMultiplierPerLoadPercent = 1.2
+hardLockMultiplierBonus = 0.75
+maxDamageMultiplier = 3.5
+
+[overweightDamage]
+enabled = false
+startLoadPercent = 1.2
+damagePerInterval = 1.0
+extraDamagePerLoadPercent = 2.0
+hardLockDamageBonus = 1.0
+maxDamagePerInterval = 6.0
+intervalTicks = 40
+minHealth = 0.0
+
+[stamina]
+totalStamina = 100.0
+sprintStaminaLossRate = 0.1
+jumpStaminaLoss = 2.0
+staminaGainRate = 0.08
+exhaustionThreshold = 1.0
+recoveryPercent = 0.3
+drainWhileRunning = true
+drainOnJump = true
+
+[[stamina.penalties]]
+percent = 0.5
+useMultiplier = 1.1
+
+[[stamina.penalties]]
+percent = 1.0
+useMultiplier = 1.7
 ```
 
 ## Practical Notes
@@ -917,18 +909,13 @@ That affects:
 
 ### Invalid or missing sections
 
-Missing sections fall back to built-in defaults.
-
-Empty maps such as:
-
-```yaml
-groupLimits: {}
-equipmentBonuses:
-  exact: {}
-  wildcards: {}
-```
-
-mean the feature is enabled structurally but has no configured entries.
+| | Modern (TOML) | `1.12.2` (YAML) |
+|---|---|---|
+| absent scalar key | built-in default | built-in default |
+| absent/empty rule, group, bonus table | empty | built-in rules + file entries |
+| absent `thresholds`/`penalties` | built-in default | built-in default |
+| empty `thresholds`/`penalties` array | none | built-in default |
+| syntax error | load fails | load fails |
 
 ## Debug Logging
 

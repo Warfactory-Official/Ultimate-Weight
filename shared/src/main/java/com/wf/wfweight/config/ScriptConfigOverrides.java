@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * A mutable accumulator of config edits gathered from scripting (GroovyScript on 1.12.2, KubeJS on
- * 1.20.1). It mirrors everything the YAML config can express and is applied as an overlay on top of
+ * 1.20.1). It mirrors everything the file config can express and is applied as an overlay on top of
  * the on-disk config via {@link #applyTo(WeightConfig)}, so scripts can do anything the config does
  * <em>and</em> take precedence over it.
  *

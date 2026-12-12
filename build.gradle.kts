@@ -39,10 +39,11 @@ prism {
 
     sharedCommon {
         dependencies {
-            api("org.yaml:snakeyaml:2.6")
+            api("com.electronwill.night-config:toml:3.8.3")
             implementation("it.unimi.dsi:fastutil:8.5.9")
             shadowRelocation(true)
-            shadow("org.yaml:snakeyaml:2.6")
+            shadow("com.electronwill.night-config:core:3.8.3")
+            shadow("com.electronwill.night-config:toml:3.8.3")
             shadow("it.unimi.dsi:fastutil:8.5.9")
         }
     }
@@ -148,6 +149,9 @@ prism {
             mappingVersion = "39"
             username = "Developer"
             dependencies {
+                implementation("org.yaml:snakeyaml:2.6")
+                shadowRelocation(true)
+                shadow("org.yaml:snakeyaml:2.6")
                 modCompileOnly("curse.maven:baubles-227083:2518667")
                 modCompileOnly("curse.maven:travelers-backpack-321117:3150850")
                 modCompileOnly("curse.maven:retro-sophisticated-backpacks-1197465:7589941")
@@ -390,7 +394,7 @@ listOf(":1.12.2", ":1.20.1:common", ":1.20.1:forge", ":1.20.1:fabric", ":1.21.1:
 }
 
 // Shaded fastutil whole = ~67 MB unpacked per jar; minimize to the reachable classes. Everything else
-// excluded: snakeyaml + compat plugins are reached reflectively. fastutil `api` => minimize keeps it whole.
+// excluded: night-config/snakeyaml + compat plugins are reached reflectively. fastutil `api` => minimize keeps it whole.
 // Fabric: no shading; Minecraft ships fastutil => jar-in-jar copy (23 MB) dropped.
 subprojects {
     tasks.withType<ShadowJar>().configureEach {
@@ -409,7 +413,7 @@ gradle.projectsEvaluated {
 
 // Prism wires shadow relocation into the reobf step only for moddev-based loaders. The 1.12.2 build
 // uses RetroFuturaGradle, whose `reobfJar` reobfuscates the thin `jar` task and never sees the
-// `shadowJar` - so the relocated snakeyaml/fastutil never reached the published jar (it was
+// `shadowJar` - so the relocated libraries never reached the published jar (it was
 // just the mod classes, which would NoClassDefFoundError at runtime). Reobfuscate the already
 // relocated `shadowJar` output instead, so the runtime jar bundles the shaded libraries.
 project(":1.12.2") {

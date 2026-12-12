@@ -8,7 +8,7 @@ It is built around a shared core with version-specific runtime hooks. The mod cu
 
 | Minecraft | Loaders                    |
 |-----------|----------------------------|
-| `1.12.2`  | Legacy Forge               |
+| `1.12.2`  | Legacy Forge (maintenance; no new builds) |
 | `1.20.1`  | Fabric, Forge              |
 | `1.21.1`  | NeoForge, LexForge, Fabric |
 
@@ -79,18 +79,12 @@ Stored contents are read through the standard item-handler capability and the mo
 
 ## Configuration
 
-Configuration is version-specific:
+| Minecraft | File |
+|---|---|
+| `1.12.2` | `config/wfweight/weight_config_1_12.yaml` |
+| `1.20.1`, `1.21.1` | `config/wfweight/weight_config_modern.toml` |
 
-- `1.12.2`
-  `config/wfweight/weight_config_1_12.yaml`
-- `1.20.1`
-  `config/wfweight/weight_config_modern.yaml`
-- `1.21.1`
-  `config/wfweight/weight_config_modern.yaml`
-
-Full reference:
-
-- [`CONFIGURATION.md`](./CONFIGURATION.md)
+Reference: [`CONFIGURATION.md`](./CONFIGURATION.md)
 
 ## Project Layout
 

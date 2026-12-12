@@ -3,6 +3,7 @@ package com.wf.wfweight.v1201;
 import com.wf.wfweight.UltimateWeightCommon;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,8 +44,9 @@ public final class UltimateWeightConfigFile1201 {
         try {
             Files.createDirectories(configFile.getParent());
             if (!Files.exists(configFile)) {
-                UltimateWeightCommon.resetToBundledConfig();
-                Files.writeString(configFile, UltimateWeightCommon.serializeActiveConfig(), StandardCharsets.UTF_8);
+                try (InputStream bundled = WeightConfigLoader1201.openBundled()) {
+                    Files.copy(bundled, configFile);
+                }
             }
         } catch (IOException exception) {
             throw new IllegalStateException("Failed to prepare config file " + configFile, exception);

@@ -10,7 +10,7 @@ import dev.latvian.mods.kubejs.script.ScriptType;
  * loads it when KubeJS itself is present, so the dependency stays soft.
  *
  * <p>It binds a global {@code WeightConfig} object into startup scripts. Every method on it overrides
- * the matching value from the on-disk YAML config, and anything left untouched keeps its config
+ * the matching value from the on-disk TOML config, and anything left untouched keeps its config
  * value, so scripts can do everything the config does and take precedence over it. Bindings are
  * registered before the startup scripts evaluate, so we reset accumulated edits there and let each
  * call re-apply the overlay eagerly.</p>
