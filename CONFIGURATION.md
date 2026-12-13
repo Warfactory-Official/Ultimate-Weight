@@ -2,24 +2,20 @@
 
 | Minecraft | File | Format |
 |---|---|---|
-| `1.12.2` (maintenance, no new builds) | `config/wfweight/weight_config_1_12.yaml` | YAML |
-| `1.20.1`, `1.21.1` | `config/wfweight/weight_config_modern.toml` | TOML |
-
-Examples below are TOML; `1.12.2` uses the same keys in YAML (see Legacy sections).
+| `1.20.1`, `1.21.1`, `26.x` | `config/wfweight/weight_config_modern.toml` | TOML |
 
 ## Contents
 
 1. Configuration Model
 2. Resolution Behavior
 3. Shared Sections
-4. Legacy `1.12.2` Rules
-5. Modern `1.20.1+` Rules
-6. Inventory Group Limits
-7. Equipment Bonuses
-8. Tooltips And HUD
-9. Full Examples
-10. Practical Notes
-11. Debug Logging
+4. Rules
+5. Inventory Group Limits
+6. Equipment Bonuses
+7. Tooltips And HUD
+8. Full Examples
+9. Practical Notes
+10. Debug Logging
 
 ## Configuration Model
 
@@ -29,9 +25,9 @@ The server configuration is authoritative.
 - Client HUD and tooltip behavior follow the synced server config while connected.
 - Local config files are loaded again after disconnect.
 - Missing file => shipped default copied to `config/wfweight/`, then read like any edited file.
-- Modern: config-folder file authoritative. Shipped defaults never merged in; entry deleted from `rules`, `groupLimits`, `equipmentBonuses`, `movement.thresholds`, `stamina.penalties` stays deleted. Absent scalar key => built-in default.
+- Config-folder file authoritative. Shipped defaults never merged in; entry deleted from `rules`, `groupLimits`, `equipmentBonuses`, `movement.thresholds`, `stamina.penalties` stays deleted. Absent scalar key => built-in default.
 
-Both config files share the same top-level section layout:
+The config file has these top-level sections:
 
 - `precision`
 - `limits`
@@ -54,7 +50,7 @@ Weight resolution follows this order:
 3. Registered compat providers for nested inventories and similar items
 4. Exact item rule
 5. Wildcard item rule
-6. OreDictionary match on `1.12.2`, tag match on modern versions
+6. Tag match
 7. Fallback to `0`
 
 Important behavior:
@@ -295,72 +291,9 @@ Penalty behavior:
 - Equipment stamina bonuses increase max stamina.
 - If effective max stamina becomes `0` or lower, stamina is effectively disabled.
 
-## Legacy `1.12.2` Rules
+## Rules
 
-Legacy uses metadata-sensitive exact rules and OreDictionary matching.
-
-```yaml
-rules:
-  exact:
-    minecraft:water_bucket@0: 4.5
-    minecraft:lava_bucket@0: 4.8
-  wildcards:
-    minecraft:shulker_box: 8.0
-  oredict:
-    ingotIron: 0.9
-    logWood: 2.4
-```
-
-### `rules.exact`
-
-Maps `item_id@meta` to single-item weight in kilograms.
-
-Examples:
-
-- `minecraft:wool@0`
-- `minecraft:stone@3`
-- `modid:item_name@12`
-
-Notes:
-
-- The canonical legacy exact format is `item_id@meta`.
-- The loader also accepts legacy-style exact entries with `@*` and treats them as wildcards.
-- Exact rules ignore NBT.
-
-### `rules.wildcards`
-
-Maps `item_id` to single-item weight in kilograms.
-
-Examples:
-
-- `minecraft:shulker_box`
-- `minecraft:potion`
-- `modid:machine_casing`
-
-Behavior:
-
-- Matches every metadata value for that item id.
-- Still ignores NBT.
-
-### `rules.oredict`
-
-Maps OreDictionary keys to single-item weight in kilograms.
-
-Examples:
-
-- `ingotIron`
-- `plankWood`
-- `dustRedstone`
-
-Behavior:
-
-- Applied only after exact and wildcard rules fail.
-- A stack can have multiple OreDictionary keys.
-- The first matching key encountered by the stack view wins.
-
-## Modern `1.20.1+` Rules
-
-Modern uses flattened ids and item tags. Ids contain `:` => quoted TOML keys.
+Ids are flattened and item tags. Ids contain `:` => quoted TOML keys.
 
 ```toml
 [rules.exact]
@@ -387,7 +320,6 @@ Examples:
 
 Behavior:
 
-- Metadata no longer exists as a separate matching key in modern versions.
 - Exact rules ignore NBT.
 
 ### `rules.wildcards`
@@ -396,7 +328,7 @@ Maps `item_id` to single-item weight in kilograms.
 
 Behavior:
 
-- On modern versions, wildcard entries are functionally the same shape as exact ids because there is no metadata split.
+- Wildcard entries are functionally the same shape as exact ids.
 - This section still exists for schema parity and future flexibility.
 
 ### `rules.tags`
@@ -432,23 +364,6 @@ Counts are based on item counts, not occupied slots.
 
 If an item stack has `64` items and belongs to a group, it contributes `64` to that group total.
 
-### Legacy format
-
-```yaml
-groupLimits:
-  fragile_supplies:
-    label: Fragile Supplies
-    limit: 10
-    exact:
-      - minecraft:potion@0
-    wildcards:
-      - minecraft:leaves
-    oredict:
-      - treeLeaves
-```
-
-### Modern format
-
 ```toml
 [groupLimits.fragile_supplies]
 label = "Fragile Supplies"
@@ -468,40 +383,12 @@ Fields:
   Exact members of the group.
 - `wildcards`
   Wildcard members of the group.
-- `oredict`
-  Legacy-only OreDictionary membership.
 - `tags`
-  Modern-only tag membership.
+  Tag membership.
 
 Example snippets:
 
-Legacy `1.12.2` alchemy and ammo caps:
-
-```yaml
-groupLimits:
-  alchemy:
-    label: Alchemy Supplies
-    limit: 16
-    exact:
-      - minecraft:potion@0
-      - minecraft:splash_potion@0
-    wildcards: []
-    oredict:
-      - dustRedstone
-      - dustGlowstone
-
-  ammunition:
-    label: Ammunition
-    limit: 192
-    exact: []
-    wildcards:
-      - minecraft:arrow
-      - minecraft:spectral_arrow
-      - minecraft:tipped_arrow
-    oredict: []
-```
-
-Modern `1.20.1+` medicine and explosives caps:
+Medicine and explosives caps:
 
 ```toml
 [groupLimits.field_medicine]
@@ -533,12 +420,7 @@ Behavior:
 - Group limits are increased by equipped item bonuses.
 - Group limits count the entire inventory set used by that version.
 
-Version-specific inventory scope:
-
-- `1.12.2`
-  Main inventory, armor, offhand, and baubles if the Baubles mod is present.
-- `1.20.1`
-  Main inventory, armor, and offhand.
+Inventory scope: main inventory, armor, and offhand.
 
 ## Equipment Bonuses
 
@@ -549,25 +431,6 @@ Supported bonus types:
 - extra carry capacity
 - extra max stamina
 - extra group limits
-
-### Legacy format
-
-```yaml
-equipmentBonuses:
-  exact:
-    minecraft:diamond_chestplate@0:
-      carryCapacityKg: 25.0
-      stamina: 10.0
-      groupLimits:
-        fragile_supplies: 5
-  wildcards:
-    baubles:ring:
-      carryCapacityKg: 5.0
-      stamina: 0.0
-      groupLimits: {}
-```
-
-### Modern format
 
 ```toml
 [equipmentBonuses.exact."minecraft:diamond_chestplate"]
@@ -592,31 +455,7 @@ Fields:
 
 Example snippets:
 
-Legacy `1.12.2` armor and bauble bonuses:
-
-```yaml
-equipmentBonuses:
-  exact:
-    minecraft:diamond_chestplate@0:
-      carryCapacityKg: 25.0
-      stamina: 10.0
-      groupLimits:
-        ammunition: 64
-
-    minecraft:elytra@0:
-      carryCapacityKg: 0.0
-      stamina: 20.0
-      groupLimits: {}
-
-  wildcards:
-    baubles:ring:
-      carryCapacityKg: 8.0
-      stamina: 5.0
-      groupLimits:
-        alchemy: 4
-```
-
-Modern `1.20.1+` armor bonuses:
+Armor bonuses:
 
 ```toml
 [equipmentBonuses.exact."minecraft:netherite_chestplate"]
@@ -644,7 +483,7 @@ Stacking example:
 Behavior:
 
 - Bonuses are matched by exact item id or wildcard item id only.
-- Equipment bonus rules do not use OreDictionary or tags.
+- Equipment bonus rules do not use tags.
 - Bonuses stack across multiple equipped items.
 - Group limit bonuses are additive per group.
 - Carry capacity bonuses affect load percentage, movement, jump penalties, fall damage scaling, and stamina usage multipliers.
@@ -652,15 +491,10 @@ Behavior:
 
 Equipped-slot coverage:
 
-- `1.12.2`
-  Armor and baubles if Baubles is installed.
-- `1.20.1`
-  Armor only.
-
+- Armor only.
 Weight behavior:
 
 - Equipped armor still has weight.
-- Equipped baubles on `1.12.2` also have weight.
 - Equipment bonuses do not cancel equipment weight unless you explicitly lower the item’s configured weight.
 
 ## Tooltips And HUD
@@ -691,96 +525,7 @@ The HUD displays:
 
 ## Full Examples
 
-### Example `1.12.2` Config
-
-```yaml
-precision:
-  hudDecimals: 1
-  tooltipDecimals: 1
-  stackDecimals: 2
-
-limits:
-  defaultCarryCapacityKg: 120.0
-  hardLockWeightKg: 150.0
-  enableFailsafeFullScan: false
-  fullScanIntervalTicks: 600
-
-rules:
-  exact:
-    minecraft:potion@0: 0.6
-    minecraft:diamond_chestplate@0: 8.0
-  wildcards:
-    minecraft:leaves: 0.15
-  oredict:
-    treeLeaves: 0.15
-
-groupLimits:
-  fragile_supplies:
-    label: Fragile Supplies
-    limit: 10
-    exact:
-      - minecraft:potion@0
-    wildcards:
-      - minecraft:leaves
-    oredict:
-      - treeLeaves
-
-equipmentBonuses:
-  exact:
-    minecraft:diamond_chestplate@0:
-      carryCapacityKg: 25.0
-      stamina: 10.0
-      groupLimits:
-        fragile_supplies: 5
-  wildcards:
-    baubles:ring:
-      carryCapacityKg: 5.0
-      stamina: 0.0
-      groupLimits: {}
-
-movement:
-  thresholds:
-    - percent: 0.5
-      speedMultiplier: 0.92
-      jumpMultiplier: 0.96
-    - percent: 1.0
-      speedMultiplier: 0.55
-      jumpMultiplier: 0.65
-
-fallDamage:
-  enabled: true
-  startLoadPercent: 0.85
-  extraDamageMultiplierPerLoadPercent: 1.2
-  hardLockMultiplierBonus: 0.75
-  maxDamageMultiplier: 3.5
-
-overweightDamage:
-  enabled: false
-  startLoadPercent: 1.2
-  damagePerInterval: 1.0
-  extraDamagePerLoadPercent: 2.0
-  hardLockDamageBonus: 1.0
-  maxDamagePerInterval: 6.0
-  intervalTicks: 40
-  minHealth: 0.0
-
-stamina:
-  totalStamina: 100.0
-  sprintStaminaLossRate: 0.1
-  jumpStaminaLoss: 2.0
-  staminaGainRate: 0.08
-  exhaustionThreshold: 1.0
-  recoveryPercent: 0.3
-  drainWhileRunning: true
-  drainOnJump: true
-  penalties:
-    - percent: 0.5
-      useMultiplier: 1.1
-    - percent: 1.0
-      useMultiplier: 1.7
-```
-
-### Example Modern Config
+### Example Config
 
 ```toml
 [precision]
@@ -871,8 +616,8 @@ useMultiplier = 1.7
 Use:
 
 - `exact` when a single item should have a custom weight
-- `wildcards` when every metadata variant of a legacy item or a whole item id should share a weight
-- `oredict` or `tags` when many mods should be covered by shared material categories
+- `wildcards` when a whole item id should share a weight
+- `tags` when many mods should be covered by shared material categories
 
 ### Group limit design
 
@@ -897,25 +642,15 @@ Recommended pattern:
 
 This produces meaningful tradeoffs instead of free power.
 
-### Legacy Baubles support
-
-On `1.12.2`, baubles are included only when the Baubles mod is actually installed.
-
-That affects:
-
-- inventory weight
-- group counting
-- equipped bonus evaluation
-
 ### Invalid or missing sections
 
-| | Modern (TOML) | `1.12.2` (YAML) |
-|---|---|---|
-| absent scalar key | built-in default | built-in default |
-| absent/empty rule, group, bonus table | empty | built-in rules + file entries |
-| absent `thresholds`/`penalties` | built-in default | built-in default |
-| empty `thresholds`/`penalties` array | none | built-in default |
-| syntax error | load fails | load fails |
+| | TOML |
+|---|---|
+| absent scalar key | built-in default |
+| absent/empty rule, group, bonus table | empty |
+| absent `thresholds`/`penalties` | built-in default |
+| empty `thresholds`/`penalties` array | none |
+| syntax error | load fails |
 
 ## Debug Logging
 

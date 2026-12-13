@@ -5,8 +5,8 @@ support for a new mod you write one self-contained class, mark it with `@CompatP
 There is no central list to edit and no entrypoint to wire — the build indexes your plugin and the
 mod loads it automatically when (and only when) the target mod is present.
 
-This is how every built-in integration works: GregTech, Storage Drawers, HBM, Superb Warfare,
-Traveler's Backpack, Sophisticated Backpacks, Baubles, and Curios are all plugins.
+This is how every built-in integration works: GregTech, Storage Drawers, Superb Warfare,
+Traveler's Backpack, Sophisticated Backpacks, and Curios are all plugins.
 
 ---
 
@@ -119,7 +119,7 @@ Each Minecraft version's context adds typed hooks on top (cast to it):
 | Version | Context class | Extra hooks |
 |---------|---------------|-------------|
 | 1.20.1  | `CompatContext1201` | `registerInventorySource(WeightViews1201.InventorySource)`, `markDynamicContainer(Predicate<ItemStack>)` |
-| 1.12.2  | `CompatContext1122` | `registerInventorySource(WeightViews1122.InventorySource)`, `markDynamicContainer(Predicate<ItemStack>)` |
+| 1.21.1, 26.x | `CompatContext1211` | `registerInventorySource(WeightViews1211.InventorySource)`, `markDynamicContainer(Predicate<ItemStack>)` |
 
 `markDynamicContainer` predicates are OR-composed, so multiple plugins can each contribute one.
 
@@ -128,34 +128,16 @@ Each Minecraft version's context adds typed hooks on top (cast to it):
 ## Inventory sources
 
 An **inventory source** contributes items that are not part of the vanilla main/armor/offhand
-inventory but should still count toward the player's weight — Baubles/Curios slots, a backpack worn
+inventory but should still count toward the player's weight — Curios slots, a backpack worn
 in its own capability and that backpack's cargo.
 
-The source shape differs slightly per version:
-
-**1.20.1** — collect plain stacks into a list:
+Collect plain stacks into a list:
 
 ```java
-public interface InventorySource {           // WeightViews1201.InventorySource
+public interface InventorySource {           // WeightViews1201 / WeightViews1211
     void collect(Player player, List<ItemStack> out);
 }
 ```
-
-**1.12.2** — deposit into a sink that distinguishes equipment from cargo:
-
-```java
-public interface InventorySource {           // WeightViews1122.InventorySource
-    void collect(EntityPlayer player, InventorySink sink);
-}
-public interface InventorySink {
-    void addWorn(ItemStack stack);      // worn item: counts toward total weight AND equipment bonuses
-    void addWornBase(ItemStack stack);  // worn item at base weight only (no nested-content resolution)
-    void addCargo(ItemStack stack);     // cargo inside a worn container: counts toward total weight only
-}
-```
-
-Use `addWornBase` for a worn container whose contents you enumerate separately as `addCargo` (so the
-container isn't counted once for itself and again for its contents).
 
 ---
 
@@ -178,60 +160,32 @@ public final class DynamicBackpackPlugin1201 implements WeightCompatPlugin {
 
 ---
 
-## Worked example: an extra-slot mod (Baubles-style)
+## Worked example: a worn backpack in its own capability
 
-Goal: count every item a player has equipped in a mod's extra slots. (This is exactly how
-`BaublesWornPlugin1122` works.)
-
-```java
-@CompatPlugin(requiredMods = "myslots")
-public final class MySlotsPlugin1122 implements WeightCompatPlugin {
-    @Override
-    public void register(WeightCompatContext context) {
-        ((CompatContext1122) context).registerInventorySource((player, sink) -> {
-            for (ItemStack equipped : MySlotsApi.getEquipped(player)) {
-                sink.addWorn(equipped); // counts as weight and as equipment
-            }
-        });
-    }
-}
-```
-
-That's the whole integration. The equipped items now contribute to total weight and to equipment
-bonuses, and each resolves its own weight normally (so a backpack in a slot still gets its contents
-weighed by whatever provider handles it).
-
-## Worked example: a player-capability backpack (Traveler's-style)
-
-Goal: support a backpack worn in the mod's own capability (invisible to the vanilla inventory),
-whose cargo lives in that capability. (This is `TravelersWornPlugin1122` plus
-`TravelersBackpackWeightPatch1122`.)
+Goal: count a backpack worn in a mod's own slot (invisible to the vanilla inventory) and its cargo.
 
 ```java
 @CompatPlugin(requiredMods = "mypack")
-public final class MyPackWornPlugin1122 implements WeightCompatPlugin {
+public final class MyPackWornPlugin1211 implements WeightCompatPlugin {
     @Override
     public void register(WeightCompatContext context) {
-        CompatContext1122 ctx = (CompatContext1122) context;
-        ctx.registerInventorySource((player, sink) -> {
+        CompatContext1211 ctx = (CompatContext1211) context;
+        ctx.registerInventorySource((player, out) -> {
             ItemStack worn = MyPackApi.getWornPack(player);
             if (!worn.isEmpty()) {
-                sink.addWornBase(worn);                       // the pack item itself, base weight
-            }
-            for (ItemStack cargo : MyPackApi.getContents(player)) {
-                sink.addCargo(cargo);                         // its stored cargo
+                out.add(worn);
             }
         });
-        // Equipping/unequipping moves the pack through an invisible capability slot, so force a
+        // Equipping/unequipping moves the pack through an invisible slot, so force a
         // rescan rather than trusting a slot delta:
         ctx.markDynamicContainer(MyPackApi::isPack);
     }
 }
 ```
 
-A **loose** pack sitting in the main inventory is a separate concern — handle it with an
-`IWeightCompatProvider` that reads the pack's NBT contents, exactly like the worn case above reads
-the capability.
+The worn stack resolves its own weight normally, so a backpack whose contents are exposed through
+an item handler is weighed with them. A **loose** pack in the main inventory is handled the same
+way, or by an `IWeightCompatProvider` that reads the pack's contents.
 
 ---
 
@@ -240,8 +194,7 @@ the capability.
 - **Module:** put a plugin in the module that has access to the APIs it needs. Loader-agnostic
   providers go in the version's `common` module (`versions/1.20.1/common/.../compat`); plugins that
   need loader-only APIs (Curios, Forge capabilities) go in the loader module
-  (`versions/1.20.1/forge/...`). On 1.12.2 there is a single module
-  (`versions/1.12.2/.../v1122/compat`).
+  (`versions/1.20.1/forge/...`).
 - **Constructor:** a plugin needs a public no-arg constructor.
 - **Be lenient:** an `IWeightCompatProvider` should return `OptionalDouble.empty()` for stacks it
   doesn't recognize, so other providers still get a chance.

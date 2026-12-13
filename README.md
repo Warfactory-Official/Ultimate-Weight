@@ -1,137 +1,137 @@
-# WarFactory Ultimate Weight
+# Warfactory: Ultimate Weight
 
-`WarFactory Ultimate Weight` is a multi-version Minecraft mod focused on inventory weight, movement penalties, and stamina.
+**Inventory weight that makes you plan your loadout, without reudant itration wating tick time**
 
-It is designed around performance-first inventory tracking rather than the brute-force full inventory iteration used by many older weight mods and predecessors.
+Everything you carry has a weight. The heavier your pack, the slower you move, the lower you jump, and
+the faster you tire. Overload yourself completely and you cannot pick up or move anything more until
+you drop something. Backpacks, shulker boxes, drawers and other containers count what is inside them.
 
-It is built around a shared core with version-specific runtime hooks. The mod currently targets:
+Built for modpacks and servers, and tuned to stay cheap even with a full inventory of nested
+backpacks.
 
-| Minecraft | Loaders                    |
-|-----------|----------------------------|
-| `1.12.2`  | Legacy Forge (maintenance; no new builds) |
-| `1.20.1`  | Fabric, Forge              |
-| `1.21.1`  | NeoForge, LexForge, Fabric |
+## Supported versions
 
-[//]: # (| `26.1` | Fabric |)
-
-## Features
-
-- Configurable item and inventory weight system
-- HUD and tooltip weight display
-- Weight-based movement and jump penalties
-- Hard-lock threshold for blocking pickups and transfers
-- Optional periodic damage while severely overweight (off by default)
-- Config sync from server to client
-- Delta-based inventory weight updates where supported
-- Stamina system with:
-  `totalStamina`, `staminaLossRate`, `staminaGainRate`
-- Weight-aware stamina drain penalties
-- Optional stamina drain from sprinting and jumping
-- Nested inventory weight support
-- Mod compatibility patches and API for mod developers
-
-## Supported Mods
-
-Ultimate Weight reads the contents of modded storage items so an item's weight scales with what it holds, and counts items worn in extra equipment slots (Baubles / Curios). **Any item that exposes a standard item-handler capability is supported automatically**; the mods below additionally get dedicated handling for their custom storage. Compatibility patches load only when the target mod is present and are safe when it is absent.
-
-> Support is modular: each integration is a single annotated `@CompatPlugin` class that the build auto-discovers. Adding a new mod — a nested container, an extra equip slot, or a capability-backed backpack — is one drop-in class. See **[`COMPATIBILITY.md`](./COMPATIBILITY.md)**.
-
-### 1.12.2 (Legacy Forge)
-
-| Mod | Supported |
+| Minecraft | Loaders |
 |---|---|
-| Baubles | Worn bauble items counted toward weight |
-| Traveler's Backpack | Worn + carried backpack contents |
-| Retro Sophisticated Backpacks | Backpack contents and installed upgrades |
-| GregTech (CE Unofficial) | Machine / item inventories |
-| HBM's Nuclear Tech | Storage crate contents |
-| Storage Drawers | Drawer contents |
-| *Any item with an `IItemHandler`* | Nested contents counted generically |
+| 1.20.1 | Forge, Fabric |
+| 1.21.1 | NeoForge, LexForge, Fabric |
+| 26.1, 26.2, 26.3 | NeoForge, Fabric |
 
-### 1.20.1 (Forge)
+## Installing
 
-| Mod | Supported |
-|---|---|
-| Curios | Worn curio items counted toward weight |
-| Sophisticated Backpacks | Worn (Curios/chest) + carried contents, click-to-stash |
-| Traveler's Backpack | Worn + carried backpack contents |
-| GregTechCEu Modern | Machine inventories, including crates |
-| Superb Warfare | Ammo box (per-type ammo counts) |
-| Storage Drawers | Drawer contents |
-| TACZ (Timeless & Classics Zero) | Per-gun weight by `GunId` and per-ammo weight by `AmmoId` — all guns (and all rounds) are one item each, weighed individually |
-| Tool Belt | Worn (native belt slot / Curios) + carried belt contents |
-| *Any item with an `IItemHandler`* | Nested contents counted generically |
+1. Download the jar for your Minecraft version and loader.
+2. Put it in `mods/`, on the server and on every client.
+3. Start the game once. The config is written to `config/wfweight/`.
 
-Every integration above is a `@CompatPlugin` discovered at load time, and the same hooks are exposed as a public API so other mods (or you) can add support without forking — see [`COMPATIBILITY.md`](./COMPATIBILITY.md). On the 1.20.1 **Fabric** build, vanilla nested containers are counted, but the mod-specific handlers and the generic item-handler reader above are Forge-only.
+## What you get
 
-### 1.21.1 (NeoForge, LexForge, Fabric)
+### Weight
+Every item has a weight in kilograms, shown in its tooltip. A stack shows both the per-item and the
+full-stack weight. A small HUD next to the hotbar shows your total load.
 
-| Mod | Supported |
-|---|---|
-| Curios | Worn curio items counted toward weight |
-| Sophisticated Backpacks | Worn (Curios) + carried backpack contents |
-| Traveler's Backpack | Worn + carried backpack contents |
-| Storage Drawers | Drawer contents |
-| KubeJS | Define item / inventory weights from scripts (NeoForge) |
-| *Any item with an `IItemHandler`* | Nested contents counted generically (NeoForge, LexForge) |
+### Load slows you down
+The more of your capacity you use, the harder moving gets. With the defaults (120 kg of capacity):
 
-Stored contents are read through the standard item-handler capability and the modern `minecraft:container` data component, so most modded containers and vanilla shulker boxes are counted automatically. On the 1.21.1 **Fabric** build there are no backpack-mod integrations bundled and the Forge item-handler reader is absent, but vanilla nested containers are still counted via the `minecraft:container` component; stamina persists across death, dimension change and relog through Fabric data attachments.
+| Load | Speed | Jump |
+|---|---|---|
+| 50% | 92% | 96% |
+| 75% | 78% | 86% |
+| 100% | 55% | 65% |
+| 120% | 18% | 25% |
 
-## Configuration
+Heavy loads also make falls hurt more. At 220 kg you are hard-locked: pickups and transfers are
+refused until you lighten up.
 
-| Minecraft | File |
-|---|---|
-| `1.12.2` | `config/wfweight/weight_config_1_12.yaml` |
-| `1.20.1`, `1.21.1` | `config/wfweight/weight_config_modern.toml` |
+### Stamina
+Sprinting and jumping spend stamina, and it comes back while you rest. A heavy load makes everything
+cost more. Run out and you are exhausted until you recover.
 
-Reference: [`CONFIGURATION.md`](./CONFIGURATION.md)
+### Containers count
+A shulker box weighs what it holds, nested boxes included. Backpacks, crates, drawers and any other
+container that exposes its inventory are weighed with their contents. Backpacks worn in an equipment
+slot count too.
 
-## Project Layout
+### Optional crushing damage
+Turn on overweight damage and anyone far past their capacity takes damage over time. Armour does not
+help. It is **off by default**.
 
-```text
-shared/                         shared non-Minecraft logic (incl. compat plugin framework)
-compat-processor/               build-time @CompatPlugin index generator
-versions/
-  1.12.2/                       Legacy Forge implementation
-  1.20.1/
-    common/                     shared 1.20.1 runtime
-    fabric/
-    forge/
-  1.21.1/
-    common/                     shared 1.21.1 runtime (DataComponents bridge)
-    neoforge/
-    lexforge/
-    fabric/
+### Made for packs
+Everything is configurable: per-item weights, tags, carry capacity, movement penalties, stamina,
+inventory caps per item group, and bonuses for worn gear that lets you carry more. Spectators are
+exempt from weight limits, and creative players never take overweight damage.
+
+## Compatible mods
+
+None of these are required. Support turns on only when the mod is present.
+
+| Mod | 1.20.1 | 1.21.1 | 26.1 | 26.2 | 26.3 |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Curios | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Sophisticated Backpacks | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Traveler's Backpack | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Storage Drawers | ✓ | ✓ | ✓ | ✓ | ✓ |
+| KubeJS | | ✓ | ✓ | | |
+| GregTechCEu Modern | ✓ | | | | |
+| Superb Warfare | ✓ | | | | |
+| TACZ | ✓ | | | | |
+| Tool Belt | ✓ | | | | |
+
+An empty cell means that mod has no build for that version to integrate with, or no support yet.
+
+Any container that exposes a standard item inventory is weighed automatically, even if it is not
+listed, and vanilla shulker boxes work everywhere.
+
+Not every integration exists on every loader. Curios, the backpack mods and KubeJS support are Forge
+and NeoForge only. On Fabric you get vanilla containers, plus Storage Drawers on 26.x.
+
+## Configuring
+
+Edit `config/wfweight/weight_config_modern.toml`. The server's copy is authoritative: players on a
+server see the server's values, and get their own file back when they disconnect.
+
+A taste:
+
+```toml
+[limits]
+defaultCarryCapacityKg = 120.0
+hardLockWeightKg = 220.0
+
+[rules.exact]
+"minecraft:iron_block" = 9.0
+"minecraft:shield" = 5.0
+
+[rules.tags]
+"minecraft:logs" = 2.4
+"c:ingots/iron" = 0.9
 ```
 
-## Building
+Every option is documented in **[`CONFIGURATION.md`](./CONFIGURATION.md)**.
+
+Modpack authors on NeoForge can also set weights from KubeJS startup scripts. See
+[`API.md`](./API.md#kubejs).
+
+## For developers
+
+Other mods can change carry capacity, stamina recovery and group limits, weigh their own items, or
+add support for a whole mod with one annotated class.
+
+- **[`API.md`](./API.md)**: the public API, with examples, and how to depend on it.
+- **[`COMPATIBILITY.md`](./COMPATIBILITY.md)**: writing compat plugins for containers, worn slots
+  and backpacks.
+
+## Building from source
+
+You need Java 25. The Gradle wrapper does the rest.
 
 ```bash
-./gradlew build
-./gradlew :1.12.2:build
-./gradlew :1.20.1:common:build
-./gradlew :1.20.1:fabric:build
-./gradlew :1.20.1:forge:build
-./gradlew :1.21.1:common:build
-./gradlew :1.21.1:neoforge:build
-./gradlew :1.21.1:lexforge:build
-./gradlew :1.21.1:fabric:build
+./gradlew build                      # every version and loader
+./gradlew :1.21.1:neoforge:build     # one target
+./gradlew :26.3:fabric:build
 ```
 
-For targeted compile checks during development:
-
-```bash
-./gradlew :1.12.2:compileJava
-./gradlew :1.20.1:common:compileJava
-./gradlew :1.20.1:fabric:compileJava
-./gradlew :1.20.1:forge:compileJava
-./gradlew :1.21.1:common:compileJava
-./gradlew :1.21.1:neoforge:compileJava
-./gradlew :1.21.1:lexforge:compileJava
-./gradlew :1.21.1:fabric:compileJava
-```
-
+Targets are `:<minecraft>:<loader>`, for example `:1.20.1:forge`, `:1.21.1:lexforge` or
+`:26.2:neoforge`. Jars land in `versions/<minecraft>/<loader>/build/libs/`.
 
 ## License
 
-This project is licensed under `GPLv3`.
+GPLv3. See [`LICENSE`](./LICENSE).
