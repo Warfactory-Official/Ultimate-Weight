@@ -1,7 +1,7 @@
 package com.wf.wfweight.fabric.client;
 
 import com.wf.wfweight.v1201.UltimateWeight1201;
-import com.wf.wfweight.v1201.UltimateWeightConfigFile1201;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1201.client.UltimateWeightClient1201;
 import com.wf.wfweight.v1201.network.ConfigFragmentPacket1201;
 import com.wf.wfweight.v1201.network.StaminaUpdatePacket1201;
@@ -42,7 +42,7 @@ public final class UltimateWeightFabricClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register((graphics, tickDelta) -> UltimateWeightClient1201.renderHud(graphics));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             UltimateWeight1201.resetClientState();
-            UltimateWeightConfigFile1201.reloadFromDisk();
+            WeightConfigFile.reloadFromDisk();
         });
     }
 }

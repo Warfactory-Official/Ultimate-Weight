@@ -4,7 +4,8 @@ import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.compat.ModPresenceChecker;
 import com.wf.wfweight.compat.WeightCompatBootstrap;
 import com.wf.wfweight.v1201.UltimateWeight1201;
-import com.wf.wfweight.v1201.UltimateWeightConfigFile1201;
+import com.wf.wfweight.config.TomlConfigLoader;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1201.WeightSyncTransport1201;
 import com.wf.wfweight.v1201.compat.CompatContext1201;
 import com.wf.wfweight.v1201.network.ConfigFragmentPacket1201;
@@ -26,7 +27,7 @@ public final class UltimateWeightFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        UltimateWeightConfigFile1201.configure(FabricLoader.getInstance().getConfigDir());
+        WeightConfigFile.configure(FabricLoader.getInstance().getConfigDir(), new TomlConfigLoader());
         com.wf.wfweight.v1201.WeightViews1201.install();
         // Auto-discover @CompatPlugin classes (the shared common providers). Fabric previously had
         // to register these by hand; the bootstrap now does it, so new common plugins light up here
@@ -35,7 +36,8 @@ public final class UltimateWeightFabric implements ModInitializer {
         WeightCompatBootstrap.run(getClass().getClassLoader(), mods, new CompatContext1201(mods));
         UltimateWeight1201.setTransport(new FabricTransport());
 
-        ServerTickEvents.END_SERVER_TICK.register(UltimateWeight1201::onServerTick);
+        ServerTickEvents.START_SERVER_TICK.register(server -> UltimateWeight1201.onServerTickStart());
+        ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(UltimateWeight1201::onPlayerTick));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> UltimateWeight1201.onPlayerJoin(handler.player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> UltimateWeight1201.onPlayerLeave(handler.player));
 

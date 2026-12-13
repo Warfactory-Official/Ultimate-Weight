@@ -1,5 +1,6 @@
 package com.wf.wfweight.fabric;
 
+import com.wf.wfweight.core.StaminaState;
 import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.core.WeightSnapshot;
 import com.wf.wfweight.v1211.UltimateWeight1211;
@@ -47,23 +48,17 @@ public final class UltimateWeightFabricStateHooks implements UltimateWeight1211.
     }
 
     @Override
-    public void onStamina(
-        ServerPlayer player,
-        double currentStamina,
-        double maxStamina,
-        boolean staminaEnabled,
-        boolean exhausted
-    ) {
-        player.setAttached(STAMINA, new StaminaAttachmentData(currentStamina, maxStamina, staminaEnabled, exhausted));
+    public void onStamina(ServerPlayer player, StaminaState state) {
+        player.setAttached(STAMINA, new StaminaAttachmentData(state.currentStamina(), state.maxStamina(), state.staminaEnabled(), state.exhausted()));
     }
 
     @Override
-    public UltimateWeight1211.StaminaState loadStamina(Player player) {
+    public StaminaState loadStamina(Player player) {
         StaminaAttachmentData data = player.getAttached(STAMINA);
         if (data == null || data.maxStamina() <= EPSILON) {
             return null;
         }
-        return new UltimateWeight1211.StaminaState(
+        return new StaminaState(
             data.currentStamina(),
             data.maxStamina(),
             data.staminaEnabled(),

@@ -1,6 +1,7 @@
 package com.wf.wfweight.v1201;
 
 import com.wf.wfweight.api.StaminaModifiers;
+import com.wf.wfweight.api.WeightPlayerView;
 import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.config.EquipmentBonusRules;
 import com.wf.wfweight.config.InventoryGroupRules;
@@ -18,7 +19,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
@@ -51,16 +51,14 @@ public final class UltimateWeight1201 {
         "stamina_update"
     );
 
-    /** Datapack-registered damage type used for the periodic overweight damage. */
     public static final ResourceKey<DamageType> OVERWEIGHT_DAMAGE_TYPE = ResourceKey.create(
         Registries.DAMAGE_TYPE,
         new ResourceLocation(UltimateWeightCommon.MOD_ID, "overweight")
     );
 
-    private static final Map<UUID, PlayerRuntime> PLAYER_RUNTIMES = new HashMap<UUID, PlayerRuntime>();
-    private static WeightSyncTransport1201 transport = WeightSyncTransport1201.NOOP;
-    private static PlayerStateListener stateListener = PlayerStateListener.NOOP;
-    private static long serverTicks;
+    private static final WeightSessions SESSIONS = new WeightSessions();
+    private static volatile WeightSyncTransport1201 transport = WeightSyncTransport1201.NOOP;
+    private static volatile PlayerStateListener stateListener = PlayerStateListener.NOOP;
 
     private UltimateWeight1201() {
     }
@@ -73,33 +71,24 @@ public final class UltimateWeight1201 {
         stateListener = listener == null ? PlayerStateListener.NOOP : listener;
     }
 
-    public static synchronized void onServerTick(MinecraftServer server) {
-        serverTicks++;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            syncPlayer(player, false);
-            syncStamina(player, false);
-            applyOverweightDamage(player);
-        }
+    /** Main thread, start of every server tick, before any {@link #onPlayerTick}. */
+    public static void onServerTickStart() {
+        SESSIONS.tickStart();
     }
 
-    public static synchronized void onPlayerJoin(ServerPlayer player) {
-        PlayerRuntime runtime = runtime(player);
-        runtime.lastInventoryChanges = -1;
-        runtime.lastMenuStateId = -1;
-        runtime.lastEffectImmune = isEffectImmune(player);
-        // Grant a full interval of grace after login/respawn/dimension change instead of hitting a
-        // player the instant they load in already overweight.
-        runtime.lastOverweightDamageTick = serverTicks;
-        UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(player.getStringUUID());
-        initializeStamina(player, runtime);
+    /** Owner thread of {@code player}, once per tick. */
+    public static void onPlayerTick(ServerPlayer player) {
+        session(player).tick(new Port(player));
+    }
+
+    /** Login, respawn, dimension change. */
+    public static void onPlayerJoin(ServerPlayer player) {
         sendConfig(player);
-        syncPlayer(player, true);
-        syncStamina(player, true);
+        session(player).join(new Port(player));
     }
 
-    public static synchronized void onPlayerLeave(ServerPlayer player) {
-        PLAYER_RUNTIMES.remove(player.getUUID());
-        UltimateWeightCommon.bootstrap().playerWeightTracker().clear(player.getStringUUID());
+    public static void onPlayerLeave(ServerPlayer player) {
+        SESSIONS.remove(player.getStringUUID());
         stateListener.onPlayerLeave(player);
     }
 
@@ -107,22 +96,12 @@ public final class UltimateWeight1201 {
         stateListener.onClone(original, clone);
     }
 
-    /**
-     * Event hook invoked by backpack-mod compat mixins when a backpack's stored contents change
-     * outside of a normal inventory-slot edit (e.g. an upgrade auto-inserting while the GUI is
-     * closed). Marks tracked players dirty so the next server tick performs one authoritative
-     * rescan - it never polls. No-ops on the client, where the runtime map is empty.
-     */
-    public static synchronized void onBackpackContentsChanged() {
-        if (PLAYER_RUNTIMES.isEmpty()) {
-            return;
-        }
-        for (UUID playerId : PLAYER_RUNTIMES.keySet()) {
-            UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(playerId.toString());
-        }
+    /** Backpack contents changed outside a slot edit (e.g. upgrade auto-insert, GUI closed). Next tick rescans; never polls. */
+    public static void onBackpackContentsChanged() {
+        SESSIONS.markAllDirty();
     }
 
-    public static synchronized Component pickupBlockMessage(ServerPlayer player, ItemStack stack) {
+    public static Component pickupBlockMessage(ServerPlayer player, ItemStack stack) {
         if (isEffectImmune(player)) {
             return null;
         }
@@ -137,15 +116,12 @@ public final class UltimateWeight1201 {
                 Integer.valueOf(violation.limit())
             );
         }
-        WeightSnapshot snapshot = ensureSnapshot(player);
-        double additionalWeightKg = WeightViews1201.weightOf(stack);
-        return additionalWeightKg > EPSILON
-            && !UltimateWeightCommon.bootstrap().playerWeightTracker().canAcceptAdditionalWeight(snapshot, additionalWeightKg)
-            ? Component.translatable("message.wfweight.pickup_blocked")
-            : null;
+        return session(player).canAccept(new Port(player), WeightViews1201.weightOf(stack))
+            ? null
+            : Component.translatable("message.wfweight.pickup_blocked");
     }
 
-    public static synchronized boolean shouldRejectPickup(ServerPlayer player, ItemStack stack) {
+    public static boolean shouldRejectPickup(ServerPlayer player, ItemStack stack) {
         Component message = pickupBlockMessage(player, stack);
         return message != null;
     }
@@ -195,13 +171,10 @@ public final class UltimateWeight1201 {
             return false;
         }
 
-        double additionalWeightKg = additionalWeightKg(player, slot, clickType, dragType);
-        if (additionalWeightKg <= EPSILON) {
-            return true;
-        }
-
-        boolean allowed =
-            currentWeightKg(player) + additionalWeightKg < UltimateWeightCommon.bootstrap().config().hardLockWeightKg() - EPSILON;
+        boolean allowed = UltimateWeightCommon.bootstrap().playerWeightTracker().canAccept(
+            currentWeightKg(player),
+            additionalWeightKg(player, slot, clickType, dragType)
+        );
         if (!allowed) {
             player.displayClientMessage(Component.translatable("message.wfweight.transfer_blocked"), true);
         }
@@ -241,19 +214,20 @@ public final class UltimateWeight1201 {
                 - WeightViews1201.weightOf(oldStack)
                 + WeightViews1201.weightOf(newStack)
         );
-        ThresholdEffect thresholdEffect = resolveThreshold(totalWeightKg, latest.carryCapacityKg());
+        PlayerWeightTracker tracker = UltimateWeightCommon.bootstrap().playerWeightTracker();
+        ThresholdEffect thresholdEffect = tracker.threshold(totalWeightKg, latest.carryCapacityKg());
         UltimateWeightClientState1201.apply(
             new WeightUpdatePacket1201(
                 totalWeightKg,
                 latest.carryCapacityKg(),
                 thresholdEffect.speedMultiplier(),
                 thresholdEffect.jumpMultiplier(),
-                totalWeightKg >= UltimateWeightCommon.bootstrap().config().hardLockWeightKg()
+                tracker.isHardLocked(totalWeightKg)
             )
         );
     }
 
-    public static synchronized void onServerInventoryDelta(
+    public static void onServerInventoryDelta(
         ServerPlayer player,
         int slotIndex,
         ItemStack oldStack,
@@ -263,58 +237,20 @@ public final class UltimateWeight1201 {
             return;
         }
 
-        PlayerRuntime runtime = runtime(player);
-        runtime.lastInventoryChanges = player.getInventory().getTimesChanged();
-        runtime.lastMenuStateId = player.containerMenu.getStateId();
-
-        // A backpack's weight is dynamic and only half of an equip/unequip move is visible as an
-        // inventory-slot delta (the worn half lives in a capability/Curios slot). A numeric delta
-        // would double-count or deduct its contents, so fall back to an authoritative full rescan,
-        // triggered only by this change event.
-        //
-        // The same trap applies while any non-inventory container (e.g. a backpack GUI) is open: an
-        // item leaving a player slot may be the visible half of a move INTO that container's storage,
-        // which the slot-delta tracker cannot see. Trusting the delta would deduct the item's weight
-        // without adding it back as container contents, letting the backpack "swallow" weight. Fall
-        // back to a full rescan, which reads the container's true contents. This must not rely on the
-        // backpack mod's own contents event firing (the failsafe full scan is off by default, so a
-        // single missed rescan would otherwise persist until an unrelated weight change).
+        Port port = new Port(player);
+        // Backpack: dynamic weight, worn half invisible as a slot delta. Non-inventory menu open: an item leaving a
+        // player slot may be entering storage this delta cannot see => deducting it lets the container swallow weight.
+        // Both => authoritative rescan; never rely on the backpack mod's own contents event.
         if (player.containerMenu != player.inventoryMenu
             || WeightViews1201.isDynamicContainer(oldStack)
             || WeightViews1201.isDynamicContainer(newStack)) {
-            UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(player.getStringUUID());
+            session(player).markDirty(port);
             return;
         }
-
-        WeightUpdate update = UltimateWeightCommon.bootstrap().playerWeightTracker().applyDelta(
-            WeightViews1201.player(player),
-            WeightViews1201.weightOf(oldStack),
-            WeightViews1201.weightOf(newStack),
-            serverTicks
-        );
-        if (!update.updated()) {
-            UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(player.getStringUUID());
-            return;
-        }
-
-        boolean effectImmune = isEffectImmune(player);
-        boolean immunityChanged = runtime.lastEffectImmune != effectImmune;
-        runtime.lastEffectImmune = effectImmune;
-        WeightSnapshot snapshot = effectImmune ? suppressEffects(update.snapshot()) : update.snapshot();
-        if (runtime.lastThresholdIndex != snapshot.thresholdEffect().thresholdIndex() || immunityChanged) {
-            applySpeedModifier(player, snapshot.thresholdEffect().speedMultiplier());
-            runtime.lastThresholdIndex = snapshot.thresholdEffect().thresholdIndex();
-        }
-
-        runtime.snapshot = snapshot;
-        enforceMovementLock(player, snapshot.thresholdEffect().speedMultiplier(), snapshot.thresholdEffect().jumpMultiplier());
-        stateListener.onSnapshot(player, snapshot, effectImmune);
-        if (update.weightChanged() || update.thresholdChanged() || immunityChanged) {
-            transport.sendWeightUpdate(player, WeightUpdatePacket1201.fromSnapshot(snapshot));
-        }
+        session(player).inventoryDelta(port, WeightViews1201.weightOf(oldStack), WeightViews1201.weightOf(newStack));
     }
 
-    public static synchronized MenuClickSnapshot snapshotMenuClick(
+    public static MenuClickSnapshot snapshotMenuClick(
         AbstractContainerMenu menu,
         Player player,
         int clickedSlot
@@ -336,7 +272,7 @@ public final class UltimateWeight1201 {
         );
     }
 
-    public static synchronized void finishMenuClick(
+    public static void finishMenuClick(
         AbstractContainerMenu menu,
         Player player,
         MenuClickSnapshot snapshot
@@ -348,13 +284,12 @@ public final class UltimateWeight1201 {
             return;
         }
 
-        WeightConfig config = UltimateWeightCommon.bootstrap().config();
         double afterWeightKg = WeightViews1201.totalWeight(serverPlayer);
         InventoryConstraintEvaluator.GroupLimitState afterGroups =
             UltimateWeightCommon.bootstrap().constraintEvaluator().resolveGroupLimitState(WeightViews1201.player(serverPlayer));
         InventoryConstraintEvaluator.GroupLimitViolation violation =
             UltimateWeightCommon.bootstrap().constraintEvaluator().findWorsenedViolation(snapshot.beforeGroups(), afterGroups);
-        boolean overweight = afterWeightKg + EPSILON >= config.hardLockWeightKg()
+        boolean overweight = UltimateWeightCommon.bootstrap().playerWeightTracker().isHardLocked(afterWeightKg)
             && afterWeightKg > snapshot.beforeWeightKg() + EPSILON;
         if (!overweight && violation == null) {
             return;
@@ -365,8 +300,7 @@ public final class UltimateWeight1201 {
         // lose the stashed item. Accept the change and let the weight reflect reality, matching how
         // the mod treats other backpack-internal changes; the hard lock still blocks world pickups.
         if (involvesDynamicContainer(menu, snapshot)) {
-            UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(serverPlayer.getStringUUID());
-            syncPlayer(serverPlayer, true);
+            resync(serverPlayer);
             return;
         }
 
@@ -383,11 +317,10 @@ public final class UltimateWeight1201 {
         } else {
             serverPlayer.displayClientMessage(Component.translatable("message.wfweight.transfer_blocked"), true);
         }
-        UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(serverPlayer.getStringUUID());
-        syncPlayer(serverPlayer, true);
+        resync(serverPlayer);
     }
 
-    public static synchronized void resyncMenu(ServerPlayer player, AbstractContainerMenu menu, int clickedSlot) {
+    public static void resyncMenu(ServerPlayer player, AbstractContainerMenu menu, int clickedSlot) {
         menu.broadcastFullState();
         if (clickedSlot >= 0 && clickedSlot < menu.slots.size()) {
             player.connection.send(
@@ -425,11 +358,11 @@ public final class UltimateWeight1201 {
     }
 
     public static double jumpMultiplier(Player player) {
-        if (isEffectImmune(player)) {
-            return 1.0D;
-        }
-        WeightConfig.Stamina stamina = UltimateWeightCommon.bootstrap().config().stamina();
         if (player.level().isClientSide && player.isLocalPlayer()) {
+            if (isEffectImmune(player)) {
+                return 1.0D;
+            }
+            WeightConfig.Stamina stamina = UltimateWeightCommon.bootstrap().config().stamina();
             StaminaUpdatePacket1201 staminaUpdate = UltimateWeightClientState1201.latestStamina();
             if (stamina.drainOnJump()
                 && staminaUpdate.staminaEnabled()
@@ -439,100 +372,16 @@ public final class UltimateWeight1201 {
             return UltimateWeightClientState1201.latest().jumpMultiplier();
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            PlayerRuntime runtime = PLAYER_RUNTIMES.get(serverPlayer.getUUID());
-            if (runtime != null && runtime.snapshot != null) {
-                if (stamina.drainOnJump() && runtime.staminaEnabled) {
-                    if (runtime.currentStamina <= EPSILON) {
-                        serverPlayer.setSprinting(false);
-                        return 0.0D;
-                    }
-                    if (runtime.lastStaminaJumpTick != serverTicks) {
-                        runtime.currentStamina = drainStaminaValue(runtime, stamina.jumpStaminaLoss());
-                        runtime.lastStaminaJumpTick = serverTicks;
-                        syncStamina(serverPlayer, true);
-                    }
-                }
-                return runtime.snapshot.thresholdEffect().jumpMultiplier();
-            }
+            PlayerWeightSession session = SESSIONS.find(serverPlayer.getStringUUID());
+            return session == null ? 1.0D : session.jump(new Port(serverPlayer));
         }
         return 1.0D;
     }
 
     public static float adjustFallDamageMultiplier(Player player, float currentMultiplier) {
-        if (!(player instanceof ServerPlayer serverPlayer) || isEffectImmune(player)) {
-            return currentMultiplier;
-        }
-
-        WeightConfig.FallDamage fallDamage = UltimateWeightCommon.bootstrap().config().fallDamage();
-        if (!fallDamage.enabled()) {
-            return currentMultiplier;
-        }
-
-        WeightSnapshot snapshot = ensureSnapshot(serverPlayer);
-        double carryCapacityKg = snapshot.carryCapacityKg();
-        if (carryCapacityKg <= EPSILON) {
-            return currentMultiplier;
-        }
-
-        double loadPercent = snapshot.totalWeightKg() / carryCapacityKg;
-        if (loadPercent <= fallDamage.startLoadPercent()) {
-            return currentMultiplier;
-        }
-
-        double extraMultiplier = (loadPercent - fallDamage.startLoadPercent())
-            * fallDamage.extraDamageMultiplierPerLoadPercent();
-        if (snapshot.hardLocked()) {
-            extraMultiplier += fallDamage.hardLockMultiplierBonus();
-        }
-        if (extraMultiplier <= EPSILON) {
-            return currentMultiplier;
-        }
-
-        return (float) Math.min(
-            fallDamage.maxDamageMultiplier(),
-            currentMultiplier + extraMultiplier
-        );
-    }
-
-
-    private static void applyOverweightDamage(ServerPlayer player) {
-        WeightConfig.OverweightDamage overweightDamage =
-            UltimateWeightCommon.bootstrap().config().overweightDamage();
-        PlayerRuntime runtime = runtime(player);
-        WeightSnapshot snapshot = runtime.snapshot;
-        if (!overweightDamage.enabled()
-            || snapshot == null
-            || isEffectImmune(player)
-            || !player.isAlive()
-            || !OverweightDamageMath.isOverweight(
-                overweightDamage,
-                snapshot.totalWeightKg(),
-                snapshot.carryCapacityKg()
-            )) {
-            runtime.lastOverweightDamageTick = serverTicks;
-            return;
-        }
-
-        if (!OverweightDamageMath.isDue(overweightDamage, serverTicks, runtime.lastOverweightDamageTick)) {
-            return;
-        }
-
-        runtime.lastOverweightDamageTick = serverTicks;
-        double damage = OverweightDamageMath.clampToMinHealth(
-            overweightDamage,
-            OverweightDamageMath.resolveDamage(
-                overweightDamage,
-                snapshot.totalWeightKg(),
-                snapshot.carryCapacityKg(),
-                snapshot.hardLocked()
-            ),
-            player.getHealth()
-        );
-        if (damage <= EPSILON) {
-            return;
-        }
-
-        player.hurt(overweightDamageSource(player), (float) damage);
+        return player instanceof ServerPlayer serverPlayer
+            ? session(serverPlayer).fallDamageMultiplier(new Port(serverPlayer), currentMultiplier)
+            : currentMultiplier;
     }
 
     private static DamageSource overweightDamageSource(ServerPlayer player) {
@@ -755,13 +604,9 @@ public final class UltimateWeight1201 {
         if (player.level().isClientSide() && player.isLocalPlayer()) {
             return UltimateWeightClientState1201.latest().totalWeightKg();
         }
-        if (player instanceof ServerPlayer serverPlayer) {
-            PlayerRuntime runtime = PLAYER_RUNTIMES.get(serverPlayer.getUUID());
-            if (runtime != null && runtime.snapshot != null) {
-                return runtime.snapshot.totalWeightKg();
-            }
-        }
-        return WeightViews1201.totalWeight(player);
+        PlayerWeightSession session = player instanceof ServerPlayer ? SESSIONS.find(player.getStringUUID()) : null;
+        WeightSnapshot snapshot = session == null ? null : session.snapshot();
+        return snapshot != null ? snapshot.totalWeightKg() : WeightViews1201.totalWeight(player);
     }
 
     private static double weightOf(ItemStack stack) {
@@ -796,129 +641,11 @@ public final class UltimateWeight1201 {
         }
     }
 
-    private static WeightSnapshot ensureSnapshot(ServerPlayer player) {
-        PlayerRuntime runtime = runtime(player);
-        if (runtime.snapshot == null) {
-            UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(player.getStringUUID());
-            syncPlayer(player, true);
-        }
-        return runtime.snapshot;
-    }
-
-    private static void syncPlayer(ServerPlayer player, boolean forceSend) {
-        PlayerRuntime runtime = runtime(player);
-        boolean effectImmune = isEffectImmune(player);
-        boolean immunityChanged = runtime.lastEffectImmune != effectImmune;
-        runtime.lastEffectImmune = effectImmune;
-        int inventoryChanges = player.getInventory().getTimesChanged();
-        int menuStateId = player.containerMenu.getStateId();
-        if (runtime.lastInventoryChanges != inventoryChanges || runtime.lastMenuStateId != menuStateId) {
-            UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(player.getStringUUID());
-            runtime.lastInventoryChanges = inventoryChanges;
-            runtime.lastMenuStateId = menuStateId;
-        }
-
-        WeightUpdate update = UltimateWeightCommon.bootstrap().playerWeightTracker().refresh(
-            WeightViews1201.player(player),
-            serverTicks
-        );
-        if (!update.updated() && !forceSend && !immunityChanged) {
-            if (runtime.snapshot != null) {
-                enforceMovementLock(player, runtime.snapshot.thresholdEffect().speedMultiplier(), runtime.snapshot.thresholdEffect().jumpMultiplier());
-            }
-            return;
-        }
-
-        WeightSnapshot snapshot = effectImmune ? suppressEffects(update.snapshot()) : update.snapshot();
-        int thresholdIndex = snapshot.thresholdEffect().thresholdIndex();
-        if (runtime.lastThresholdIndex != thresholdIndex) {
-            applySpeedModifier(player, snapshot.thresholdEffect().speedMultiplier());
-            runtime.lastThresholdIndex = thresholdIndex;
-        }
-
-        runtime.snapshot = snapshot;
-        enforceMovementLock(player, snapshot.thresholdEffect().speedMultiplier(), snapshot.thresholdEffect().jumpMultiplier());
-        stateListener.onSnapshot(player, snapshot, effectImmune);
-        if (forceSend || update.weightChanged() || update.thresholdChanged() || immunityChanged) {
-            transport.sendWeightUpdate(player, WeightUpdatePacket1201.fromSnapshot(snapshot));
-        }
-    }
-
-    private static void initializeStamina(ServerPlayer player, PlayerRuntime runtime) {
-        WeightConfig.Stamina stamina = UltimateWeightCommon.bootstrap().config().stamina();
-        StaminaState persisted = stateListener.loadStamina(player);
-        runtime.maxStamina = UltimateWeightCommon.bootstrap().constraintEvaluator().resolveMaxStamina(WeightViews1201.player(player));
-        // Creative (effect-immune) players never drain stamina: keep the system inactive for them.
-        runtime.staminaEnabled = StaminaMath.isEnabled(stamina, runtime.maxStamina) && !isEffectImmune(player);
-        runtime.currentStamina = persisted != null && persisted.maxStamina() > EPSILON
-            ? StaminaMath.clamp(persisted.currentStamina(), runtime.maxStamina)
-            : runtime.maxStamina;
-        runtime.exhausted = resolveExhaustedState(
-            runtime.currentStamina,
-            runtime.maxStamina,
-            runtime.staminaEnabled,
-            persisted != null && persisted.exhausted()
-        );
-        stateListener.onStamina(player, runtime.currentStamina, runtime.maxStamina, runtime.staminaEnabled, runtime.exhausted);
-    }
-
-    private static void syncStamina(ServerPlayer player, boolean forceSend) {
-        PlayerRuntime runtime = runtime(player);
-        WeightConfig.Stamina stamina = UltimateWeightCommon.bootstrap().config().stamina();
-        runtime.maxStamina = UltimateWeightCommon.bootstrap().constraintEvaluator().resolveMaxStamina(WeightViews1201.player(player));
-        // Creative (effect-immune) players never drain stamina: keep it full and the system inactive.
-        runtime.staminaEnabled = StaminaMath.isEnabled(stamina, runtime.maxStamina) && !isEffectImmune(player);
-
-        if (!runtime.staminaEnabled) {
-            runtime.currentStamina = runtime.maxStamina;
-        } else {
-            boolean drained = false;
-            if (stamina.drainWhileRunning() && isRunning(player)) {
-                runtime.currentStamina = drainStaminaValue(runtime, stamina.sprintStaminaLossRate());
-                drained = true;
-            }
-
-            if (!drained && runtime.lastStaminaJumpTick != serverTicks) {
-                runtime.currentStamina = StaminaMath.clamp(
-                    runtime.currentStamina + stamina.staminaGainRate(),
-                    runtime.maxStamina
-                );
-            }
-            // Other mods' recovery modifiers (artefacts, drugs): a share of max a tick, resting or sprinting.
-            runtime.currentStamina = StaminaMath.clamp(
-                runtime.currentStamina + StaminaModifiers.recoveryPerTick(player) * runtime.maxStamina,
-                runtime.maxStamina
-            );
-        }
-
-        runtime.currentStamina = StaminaMath.clamp(runtime.currentStamina, runtime.maxStamina);
-        runtime.exhausted = resolveExhaustedState(
-            runtime.currentStamina,
-            runtime.maxStamina,
-            runtime.staminaEnabled,
-            runtime.exhausted
-        );
-        if (runtime.exhausted) {
-            player.setSprinting(false);
-        }
-        boolean changed = forceSend
-            || Math.abs(runtime.currentStamina - runtime.lastSentStamina) > EPSILON
-            || Math.abs(runtime.maxStamina - runtime.lastSentMaxStamina) > EPSILON
-            || runtime.staminaEnabled != runtime.lastSentStaminaEnabled
-            || runtime.exhausted != runtime.lastSentExhausted;
-        if (!changed) {
-            return;
-        }
-
-        runtime.lastSentStamina = runtime.currentStamina;
-        runtime.lastSentMaxStamina = runtime.maxStamina;
-        runtime.lastSentStaminaEnabled = runtime.staminaEnabled;
-        runtime.lastSentExhausted = runtime.exhausted;
-        stateListener.onStamina(player, runtime.currentStamina, runtime.maxStamina, runtime.staminaEnabled, runtime.exhausted);
-        transport.sendStaminaUpdate(
-            player,
-            new StaminaUpdatePacket1201(runtime.currentStamina, runtime.maxStamina, runtime.staminaEnabled, runtime.exhausted)
-        );
+    private static void resync(ServerPlayer player) {
+        Port port = new Port(player);
+        PlayerWeightSession session = session(player);
+        session.markDirty(port);
+        session.sync(port, true);
     }
 
     /**
@@ -934,104 +661,8 @@ public final class UltimateWeight1201 {
         if (player.level().isClientSide()) {
             return player.isLocalPlayer() && UltimateWeightClientState1201.isExhausted();
         }
-        if (player instanceof ServerPlayer serverPlayer) {
-            PlayerRuntime runtime = PLAYER_RUNTIMES.get(serverPlayer.getUUID());
-            return runtime != null && runtime.exhausted;
-        }
-        return false;
-    }
-
-    private static double drainStaminaValue(PlayerRuntime runtime, double baseLoss) {
-        if (!runtime.staminaEnabled) {
-            return runtime.maxStamina;
-        }
-
-        WeightSnapshot snapshot = runtime.snapshot;
-        double useMultiplier = snapshot == null
-            ? 1.0D
-            : StaminaMath.resolveUseMultiplier(
-                UltimateWeightCommon.bootstrap().config().stamina(),
-                snapshot.totalWeightKg(),
-                snapshot.carryCapacityKg()
-            );
-        return StaminaMath.clamp(runtime.currentStamina - (baseLoss * useMultiplier), runtime.maxStamina);
-    }
-
-    private static boolean isRunning(Player player) {
-        return player.isSprinting();
-    }
-
-    private static void enforceMovementLock(Player player, double speedMultiplier, double jumpMultiplier) {
-        if (speedMultiplier > EPSILON && jumpMultiplier > EPSILON) {
-            return;
-        }
-
-        if (speedMultiplier <= EPSILON) {
-            player.setDeltaMovement(0.0D, player.getDeltaMovement().y, 0.0D);
-            if (player.isSprinting()) {
-                player.setSprinting(false);
-            }
-        }
-    }
-
-    private static boolean resolveExhaustedState(
-        double currentStamina,
-        double maxStamina,
-        boolean staminaEnabled,
-        boolean currentlyExhausted
-    ) {
-        return StaminaMath.resolveExhausted(
-            UltimateWeightCommon.bootstrap().config().stamina(),
-            currentStamina,
-            maxStamina,
-            staminaEnabled,
-            currentlyExhausted
-        );
-    }
-
-    private static ThresholdEffect resolveThreshold(double totalWeightKg, double carryCapacityKg) {
-        double loadPercent = carryCapacityKg <= EPSILON ? 0.0D : totalWeightKg / carryCapacityKg;
-        ThresholdEffect effect = ThresholdEffect.defaults(loadPercent);
-
-        for (int index = 0; index < UltimateWeightCommon.bootstrap().config().thresholds().size(); index++) {
-            WeightConfig.ThresholdRule rule = UltimateWeightCommon.bootstrap().config().thresholds().get(index);
-            if (loadPercent >= rule.percent()) {
-                effect = new ThresholdEffect(index, loadPercent, rule.speedMultiplier(), rule.jumpMultiplier());
-            }
-        }
-        return effect;
-    }
-
-    private static void applySpeedModifier(ServerPlayer player, double speedMultiplier) {
-        AttributeInstance movementSpeed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (movementSpeed == null) {
-            return;
-        }
-
-        movementSpeed.removeModifier(SPEED_MODIFIER_ID);
-        double amount = speedMultiplier - 1.0D;
-        if (Math.abs(amount) > EPSILON) {
-            movementSpeed.addTransientModifier(
-                new AttributeModifier(
-                    SPEED_MODIFIER_ID,
-                    SPEED_MODIFIER_NAME,
-                    amount,
-                    AttributeModifier.Operation.MULTIPLY_TOTAL
-                )
-            );
-        }
-    }
-
-    private static WeightSnapshot suppressEffects(WeightSnapshot snapshot) {
-        double loadPercent = snapshot.carryCapacityKg() <= EPSILON
-            ? 0.0D
-            : snapshot.totalWeightKg() / snapshot.carryCapacityKg();
-        return new WeightSnapshot(
-            snapshot.totalWeightKg(),
-            snapshot.carryCapacityKg(),
-            ThresholdEffect.defaults(loadPercent),
-            false
-        );
+        PlayerWeightSession session = player instanceof ServerPlayer ? SESSIONS.find(player.getStringUUID()) : null;
+        return session != null && session.sprintBlocked();
     }
 
     private static boolean isEffectImmune(Player player) {
@@ -1076,13 +707,8 @@ public final class UltimateWeight1201 {
             && WeightViews1201.isDynamicContainer(snapshot.slotItems().get(clickedSlot));
     }
 
-    private static PlayerRuntime runtime(ServerPlayer player) {
-        PlayerRuntime runtime = PLAYER_RUNTIMES.get(player.getUUID());
-        if (runtime == null) {
-            runtime = new PlayerRuntime();
-            PLAYER_RUNTIMES.put(player.getUUID(), runtime);
-        }
-        return runtime;
+    private static PlayerWeightSession session(ServerPlayer player) {
+        return SESSIONS.session(player.getStringUUID());
     }
 
     public static final class MenuClickSnapshot {
@@ -1127,24 +753,6 @@ public final class UltimateWeight1201 {
         }
     }
 
-    private static final class PlayerRuntime {
-        private int lastInventoryChanges = -1;
-        private int lastMenuStateId = -1;
-        private int lastThresholdIndex = Integer.MIN_VALUE;
-        private boolean lastEffectImmune;
-        private WeightSnapshot snapshot;
-        private double currentStamina;
-        private double maxStamina;
-        private boolean staminaEnabled;
-        private boolean exhausted;
-        private long lastStaminaJumpTick = Long.MIN_VALUE;
-        private long lastOverweightDamageTick = Long.MIN_VALUE;
-        private double lastSentStamina = Double.NaN;
-        private double lastSentMaxStamina = Double.NaN;
-        private boolean lastSentStaminaEnabled;
-        private boolean lastSentExhausted;
-    }
-
     public interface PlayerStateListener {
         PlayerStateListener NOOP = new PlayerStateListener() {
             @Override
@@ -1160,13 +768,7 @@ public final class UltimateWeight1201 {
             }
 
             @Override
-            public void onStamina(
-                ServerPlayer player,
-                double currentStamina,
-                double maxStamina,
-                boolean staminaEnabled,
-                boolean exhausted
-            ) {
+            public void onStamina(ServerPlayer player, StaminaState stamina) {
             }
 
             @Override
@@ -1181,38 +783,110 @@ public final class UltimateWeight1201 {
 
         void onPlayerLeave(ServerPlayer player);
 
-        void onStamina(ServerPlayer player, double currentStamina, double maxStamina, boolean staminaEnabled, boolean exhausted);
+        void onStamina(ServerPlayer player, StaminaState stamina);
 
         StaminaState loadStamina(Player player);
     }
 
-    public static final class StaminaState {
-        private final double currentStamina;
-        private final double maxStamina;
-        private final boolean staminaEnabled;
-        private final boolean exhausted;
+    private static final class Port implements WeightPlayerPort {
+        private final ServerPlayer player;
 
-        public StaminaState(double currentStamina, double maxStamina, boolean staminaEnabled, boolean exhausted) {
-            this.currentStamina = currentStamina;
-            this.maxStamina = maxStamina;
-            this.staminaEnabled = staminaEnabled;
-            this.exhausted = exhausted;
+        private Port(ServerPlayer player) {
+            this.player = player;
         }
 
-        public double currentStamina() {
-            return currentStamina;
+        @Override
+        public WeightPlayerView view() {
+            return WeightViews1201.player(player);
         }
 
-        public double maxStamina() {
-            return maxStamina;
+        @Override
+        public boolean effectImmune() {
+            return isEffectImmune(player);
         }
 
-        public boolean staminaEnabled() {
-            return staminaEnabled;
+        @Override
+        public long inventoryStamp() {
+            return ((long) player.getInventory().getTimesChanged() << 32) | (player.containerMenu.getStateId() & 0xFFFFFFFFL);
         }
 
-        public boolean exhausted() {
-            return exhausted;
+        @Override
+        public boolean sprinting() {
+            return player.isSprinting();
+        }
+
+        @Override
+        public void stopSprinting() {
+            player.setSprinting(false);
+        }
+
+        @Override
+        public void stopHorizontalMotion() {
+            player.setDeltaMovement(0.0D, player.getDeltaMovement().y, 0.0D);
+            player.setSprinting(false);
+        }
+
+        @Override
+        public void applySpeedMultiplier(double multiplier) {
+            AttributeInstance movementSpeed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (movementSpeed == null) {
+                return;
+            }
+            movementSpeed.removeModifier(SPEED_MODIFIER_ID);
+            double amount = multiplier - 1.0D;
+            if (Math.abs(amount) > EPSILON) {
+                movementSpeed.addTransientModifier(
+                    new AttributeModifier(SPEED_MODIFIER_ID, SPEED_MODIFIER_NAME, amount, AttributeModifier.Operation.MULTIPLY_TOTAL)
+                );
+            }
+        }
+
+        @Override
+        public boolean alive() {
+            return player.isAlive();
+        }
+
+        @Override
+        public double health() {
+            return player.getHealth();
+        }
+
+        @Override
+        public void hurtOverweight(double damage) {
+            player.hurt(overweightDamageSource(player), (float) damage);
+        }
+
+        @Override
+        public double staminaRecoveryPerTick() {
+            return StaminaModifiers.recoveryPerTick(player);
+        }
+
+        @Override
+        public StaminaState loadStamina() {
+            return stateListener.loadStamina(player);
+        }
+
+        @Override
+        public void onSnapshot(WeightSnapshot snapshot, boolean effectImmune) {
+            stateListener.onSnapshot(player, snapshot, effectImmune);
+        }
+
+        @Override
+        public void onStamina(StaminaState stamina) {
+            stateListener.onStamina(player, stamina);
+        }
+
+        @Override
+        public void sendWeight(WeightSnapshot snapshot) {
+            transport.sendWeightUpdate(player, WeightUpdatePacket1201.fromSnapshot(snapshot));
+        }
+
+        @Override
+        public void sendStamina(StaminaState stamina) {
+            transport.sendStaminaUpdate(
+                player,
+                new StaminaUpdatePacket1201(stamina.currentStamina(), stamina.maxStamina(), stamina.staminaEnabled(), stamina.exhausted())
+            );
         }
     }
 }

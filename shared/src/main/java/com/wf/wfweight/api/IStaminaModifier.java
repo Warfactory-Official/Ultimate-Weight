@@ -2,7 +2,7 @@ package com.wf.wfweight.api;
 
 /**
  * Something that speeds or slows a player's stamina recovery: an artefact, a drug. Registered with
- * {@link StaminaModifiers}; asked every tick the player's stamina updates, on the server thread.
+ * {@link StaminaModifiers}; asked every tick the player's stamina updates, on the player's owner thread.
  */
 @FunctionalInterface
 public interface IStaminaModifier {

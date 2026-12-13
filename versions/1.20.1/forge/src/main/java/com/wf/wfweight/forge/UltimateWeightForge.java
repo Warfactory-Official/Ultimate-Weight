@@ -4,7 +4,8 @@ import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.compat.ModPresenceChecker;
 import com.wf.wfweight.compat.WeightCompatBootstrap;
 import com.wf.wfweight.v1201.UltimateWeight1201;
-import com.wf.wfweight.v1201.UltimateWeightConfigFile1201;
+import com.wf.wfweight.config.TomlConfigLoader;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1201.compat.CompatContext1201;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
@@ -17,7 +18,7 @@ public final class UltimateWeightForge {
     private static final Logger LOGGER = LogManager.getLogger(UltimateWeightCommon.MOD_ID);
 
     public UltimateWeightForge() {
-        UltimateWeightConfigFile1201.configure(FMLPaths.CONFIGDIR.get());
+        WeightConfigFile.configure(FMLPaths.CONFIGDIR.get(), new TomlConfigLoader());
         com.wf.wfweight.v1201.WeightViews1201.install();
         // Discover every @CompatPlugin on the classpath (common + forge), gated by mod presence.
         // This replaces the old hand-maintained provider list and the imperative backpack wiring -

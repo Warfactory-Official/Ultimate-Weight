@@ -1,6 +1,7 @@
 package com.wf.wfweight.v1122;
 
 import com.wf.wfweight.compat.ModPresenceChecker;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.compat.WeightCompatBootstrap;
 import com.wf.wfweight.v1122.capability.UltimateWeightCapabilities1122;
 import com.wf.wfweight.v1122.compat.CompatContext1122;
@@ -12,7 +13,7 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 
 public class UltimateWeightCommonProxy1122 {
     public void preInit(FMLPreInitializationEvent event) {
-        UltimateWeightConfigFile1122.configure(event.getModConfigurationDirectory().toPath());
+        WeightConfigFile.configure(event.getModConfigurationDirectory().toPath(), new WeightConfigLoader1122());
         // Auto-discover every @CompatPlugin on the classpath, gated by mod presence. Replaces the old
         // hand-maintained provider list and wires the Baubles/Traveler's/Retro worn-item plugins.
         ModPresenceChecker mods = Loader::isModLoaded;

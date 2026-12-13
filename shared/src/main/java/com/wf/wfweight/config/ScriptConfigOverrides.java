@@ -20,39 +20,7 @@ import java.util.Map;
 public final class ScriptConfigOverrides {
     private Runnable changeListener;
 
-    private Integer hudDecimals;
-    private Integer tooltipDecimals;
-    private Integer stackDecimals;
-
-    private Boolean enableFailsafeFullScan;
-    private Long fullScanIntervalTicks;
-    private Double defaultCarryCapacityKg;
-    private Double hardLockWeightKg;
-
-    private Boolean fallDamageEnabled;
-    private Double fallDamageStartLoadPercent;
-    private Double fallDamageExtraPerLoadPercent;
-    private Double fallDamageHardLockBonus;
-    private Double fallDamageMaxMultiplier;
-
-    private Boolean overweightDamageEnabled;
-    private Double overweightDamageStartLoadPercent;
-    private Double overweightDamagePerInterval;
-    private Double overweightDamageExtraPerLoadPercent;
-    private Double overweightDamageHardLockBonus;
-    private Double overweightDamageMaxPerInterval;
-    private Long overweightDamageIntervalTicks;
-    private Double overweightDamageMinHealth;
-
-    private Boolean staminaEnabled;
-    private Double staminaTotal;
-    private Double staminaSprintLossRate;
-    private Double staminaJumpLoss;
-    private Double staminaGainRate;
-    private Double staminaExhaustionThreshold;
-    private Double staminaRecoveryPercent;
-    private Boolean staminaDrainWhileRunning;
-    private Boolean staminaDrainOnJump;
+    private final Map<ConfigSchema.Scalar, Object> scalars = new LinkedHashMap<ConfigSchema.Scalar, Object>();
     private List<WeightConfig.UsagePenaltyRule> staminaPenalties;
 
     private List<WeightConfig.ThresholdRule> movementThresholds;
@@ -82,55 +50,14 @@ public final class ScriptConfigOverrides {
     }
 
     public boolean isEmpty() {
-        return hudDecimals == null && tooltipDecimals == null && stackDecimals == null
-            && enableFailsafeFullScan == null && fullScanIntervalTicks == null
-            && defaultCarryCapacityKg == null && hardLockWeightKg == null
-            && fallDamageEnabled == null && fallDamageStartLoadPercent == null
-            && fallDamageExtraPerLoadPercent == null && fallDamageHardLockBonus == null
-            && fallDamageMaxMultiplier == null
-            && overweightDamageEnabled == null && overweightDamageStartLoadPercent == null
-            && overweightDamagePerInterval == null && overweightDamageExtraPerLoadPercent == null
-            && overweightDamageHardLockBonus == null && overweightDamageMaxPerInterval == null
-            && overweightDamageIntervalTicks == null && overweightDamageMinHealth == null
-            && staminaEnabled == null && staminaTotal == null && staminaSprintLossRate == null
-            && staminaJumpLoss == null && staminaGainRate == null && staminaExhaustionThreshold == null
-            && staminaRecoveryPercent == null && staminaDrainWhileRunning == null
-            && staminaDrainOnJump == null && staminaPenalties == null
+        return scalars.isEmpty() && staminaPenalties == null
             && movementThresholds == null
             && exactWeights.isEmpty() && wildcardWeights.isEmpty() && tagWeights.isEmpty()
             && groups.isEmpty() && equipmentExact.isEmpty() && equipmentWildcard.isEmpty();
     }
 
     public void clear() {
-        hudDecimals = null;
-        tooltipDecimals = null;
-        stackDecimals = null;
-        enableFailsafeFullScan = null;
-        fullScanIntervalTicks = null;
-        defaultCarryCapacityKg = null;
-        hardLockWeightKg = null;
-        fallDamageEnabled = null;
-        fallDamageStartLoadPercent = null;
-        fallDamageExtraPerLoadPercent = null;
-        fallDamageHardLockBonus = null;
-        fallDamageMaxMultiplier = null;
-        overweightDamageEnabled = null;
-        overweightDamageStartLoadPercent = null;
-        overweightDamagePerInterval = null;
-        overweightDamageExtraPerLoadPercent = null;
-        overweightDamageHardLockBonus = null;
-        overweightDamageMaxPerInterval = null;
-        overweightDamageIntervalTicks = null;
-        overweightDamageMinHealth = null;
-        staminaEnabled = null;
-        staminaTotal = null;
-        staminaSprintLossRate = null;
-        staminaJumpLoss = null;
-        staminaGainRate = null;
-        staminaExhaustionThreshold = null;
-        staminaRecoveryPercent = null;
-        staminaDrainWhileRunning = null;
-        staminaDrainOnJump = null;
+        scalars.clear();
         staminaPenalties = null;
         movementThresholds = null;
         exactWeights.clear();
@@ -172,72 +99,59 @@ public final class ScriptConfigOverrides {
     // --- limits / precision -------------------------------------------------------------------
 
     public ScriptConfigOverrides setDefaultCarryCapacity(double kilograms) {
-        defaultCarryCapacityKg = Double.valueOf(kilograms);
-        return changed();
+        return set(ConfigSchema.DEFAULT_CARRY_CAPACITY, kilograms);
     }
 
     public ScriptConfigOverrides setHardLockWeight(double kilograms) {
-        hardLockWeightKg = Double.valueOf(kilograms);
-        return changed();
+        return set(ConfigSchema.HARD_LOCK_WEIGHT, kilograms);
     }
 
     public ScriptConfigOverrides setFailsafeFullScan(boolean enabled) {
-        enableFailsafeFullScan = Boolean.valueOf(enabled);
-        return changed();
+        return set(ConfigSchema.FAILSAFE_FULL_SCAN, enabled);
     }
 
     public ScriptConfigOverrides setFullScanInterval(long ticks) {
-        fullScanIntervalTicks = Long.valueOf(ticks);
-        return changed();
+        return set(ConfigSchema.FULL_SCAN_INTERVAL, ticks);
     }
 
     public ScriptConfigOverrides setHudDecimals(int decimals) {
-        hudDecimals = Integer.valueOf(decimals);
-        return changed();
+        return set(ConfigSchema.HUD_DECIMALS, decimals);
     }
 
     public ScriptConfigOverrides setTooltipDecimals(int decimals) {
-        tooltipDecimals = Integer.valueOf(decimals);
-        return changed();
+        return set(ConfigSchema.TOOLTIP_DECIMALS, decimals);
     }
 
     public ScriptConfigOverrides setStackDecimals(int decimals) {
-        stackDecimals = Integer.valueOf(decimals);
-        return changed();
+        return set(ConfigSchema.STACK_DECIMALS, decimals);
     }
 
     // --- fall damage --------------------------------------------------------------------------
 
     public ScriptConfigOverrides setFallDamageEnabled(boolean enabled) {
-        fallDamageEnabled = Boolean.valueOf(enabled);
-        return changed();
+        return set(ConfigSchema.FALL_ENABLED, enabled);
     }
 
     public ScriptConfigOverrides setFallDamageStartLoadPercent(double percent) {
-        fallDamageStartLoadPercent = Double.valueOf(percent);
-        return changed();
+        return set(ConfigSchema.FALL_START_LOAD, percent);
     }
 
     public ScriptConfigOverrides setFallDamageExtraPerLoadPercent(double multiplier) {
-        fallDamageExtraPerLoadPercent = Double.valueOf(multiplier);
-        return changed();
+        return set(ConfigSchema.FALL_EXTRA_PER_LOAD, multiplier);
     }
 
     public ScriptConfigOverrides setFallDamageHardLockBonus(double bonus) {
-        fallDamageHardLockBonus = Double.valueOf(bonus);
-        return changed();
+        return set(ConfigSchema.FALL_HARD_LOCK_BONUS, bonus);
     }
 
     public ScriptConfigOverrides setFallDamageMaxMultiplier(double multiplier) {
-        fallDamageMaxMultiplier = Double.valueOf(multiplier);
-        return changed();
+        return set(ConfigSchema.FALL_MAX_MULTIPLIER, multiplier);
     }
 
     //overweight damage
 
     public ScriptConfigOverrides setOverweightDamageEnabled(boolean enabled) {
-        overweightDamageEnabled = Boolean.valueOf(enabled);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_ENABLED, enabled);
     }
 
     public ScriptConfigOverrides enableOverweightDamage() {
@@ -249,45 +163,37 @@ public final class ScriptConfigOverrides {
     }
 
     public ScriptConfigOverrides setOverweightDamageStartLoadPercent(double percent) {
-        overweightDamageStartLoadPercent = Double.valueOf(percent);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_START_LOAD, percent);
     }
 
     public ScriptConfigOverrides setOverweightDamagePerInterval(double damage) {
-        overweightDamagePerInterval = Double.valueOf(damage);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_PER_INTERVAL, damage);
     }
 
     public ScriptConfigOverrides setOverweightDamageExtraPerLoadPercent(double damage) {
-        overweightDamageExtraPerLoadPercent = Double.valueOf(damage);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_EXTRA_PER_LOAD, damage);
     }
 
     public ScriptConfigOverrides setOverweightDamageHardLockBonus(double bonus) {
-        overweightDamageHardLockBonus = Double.valueOf(bonus);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_HARD_LOCK_BONUS, bonus);
     }
 
     public ScriptConfigOverrides setOverweightDamageMaxPerInterval(double damage) {
-        overweightDamageMaxPerInterval = Double.valueOf(damage);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_MAX_PER_INTERVAL, damage);
     }
 
     public ScriptConfigOverrides setOverweightDamageIntervalTicks(long ticks) {
-        overweightDamageIntervalTicks = Long.valueOf(ticks);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_INTERVAL, ticks);
     }
 
     public ScriptConfigOverrides setOverweightDamageMinHealth(double health) {
-        overweightDamageMinHealth = Double.valueOf(health);
-        return changed();
+        return set(ConfigSchema.OVERWEIGHT_MIN_HEALTH, health);
     }
 
     // stamina
 
     public ScriptConfigOverrides setStaminaEnabled(boolean enabled) {
-        staminaEnabled = Boolean.valueOf(enabled);
-        return changed();
+        return set(ConfigSchema.STAMINA_ENABLED, enabled);
     }
 
     public ScriptConfigOverrides disableStamina() {
@@ -299,43 +205,35 @@ public final class ScriptConfigOverrides {
     }
 
     public ScriptConfigOverrides setStaminaTotal(double total) {
-        staminaTotal = Double.valueOf(total);
-        return changed();
+        return set(ConfigSchema.STAMINA_TOTAL, total);
     }
 
     public ScriptConfigOverrides setSprintStaminaLossRate(double rate) {
-        staminaSprintLossRate = Double.valueOf(rate);
-        return changed();
+        return set(ConfigSchema.STAMINA_SPRINT_LOSS, rate);
     }
 
     public ScriptConfigOverrides setJumpStaminaLoss(double loss) {
-        staminaJumpLoss = Double.valueOf(loss);
-        return changed();
+        return set(ConfigSchema.STAMINA_JUMP_LOSS, loss);
     }
 
     public ScriptConfigOverrides setStaminaGainRate(double rate) {
-        staminaGainRate = Double.valueOf(rate);
-        return changed();
+        return set(ConfigSchema.STAMINA_GAIN, rate);
     }
 
     public ScriptConfigOverrides setStaminaExhaustionThreshold(double threshold) {
-        staminaExhaustionThreshold = Double.valueOf(threshold);
-        return changed();
+        return set(ConfigSchema.STAMINA_EXHAUSTION, threshold);
     }
 
     public ScriptConfigOverrides setStaminaRecoveryPercent(double percent) {
-        staminaRecoveryPercent = Double.valueOf(percent);
-        return changed();
+        return set(ConfigSchema.STAMINA_RECOVERY, percent);
     }
 
     public ScriptConfigOverrides setStaminaDrainWhileRunning(boolean drain) {
-        staminaDrainWhileRunning = Boolean.valueOf(drain);
-        return changed();
+        return set(ConfigSchema.STAMINA_DRAIN_RUNNING, drain);
     }
 
     public ScriptConfigOverrides setStaminaDrainOnJump(boolean drain) {
-        staminaDrainOnJump = Boolean.valueOf(drain);
-        return changed();
+        return set(ConfigSchema.STAMINA_DRAIN_JUMP, drain);
     }
 
     public ScriptConfigOverrides clearStaminaPenalties() {
@@ -439,78 +337,25 @@ public final class ScriptConfigOverrides {
             return base;
         }
 
-        WeightConfig.Precision basePrecision = base.precision();
-        WeightConfig.Precision precision = new WeightConfig.Precision(
-            hudDecimals != null ? hudDecimals.intValue() : basePrecision.hudDecimals(),
-            tooltipDecimals != null ? tooltipDecimals.intValue() : basePrecision.tooltipDecimals(),
-            stackDecimals != null ? stackDecimals.intValue() : basePrecision.stackDecimals()
-        );
+        WeightConfig.Builder builder = new WeightConfig.Builder(base);
+        for (Map.Entry<ConfigSchema.Scalar, Object> entry : scalars.entrySet()) {
+            entry.getKey().set(builder, entry.getValue());
+        }
+        if (staminaPenalties != null) {
+            builder.staminaPenalties = staminaPenalties;
+        }
+        if (movementThresholds != null) {
+            builder.thresholds = movementThresholds;
+        }
+        builder.resolverRules = buildResolverRules(base.resolverRules());
+        builder.inventoryGroupRules = buildGroupRules(base.inventoryGroupRules());
+        builder.equipmentBonusRules = buildEquipmentRules(base.equipmentBonusRules());
+        return builder.build();
+    }
 
-        WeightConfig.FallDamage baseFall = base.fallDamage();
-        WeightConfig.FallDamage fallDamage = new WeightConfig.FallDamage(
-            fallDamageEnabled != null ? fallDamageEnabled.booleanValue() : baseFall.enabled(),
-            fallDamageStartLoadPercent != null ? fallDamageStartLoadPercent.doubleValue() : baseFall.startLoadPercent(),
-            fallDamageExtraPerLoadPercent != null
-                ? fallDamageExtraPerLoadPercent.doubleValue()
-                : baseFall.extraDamageMultiplierPerLoadPercent(),
-            fallDamageHardLockBonus != null ? fallDamageHardLockBonus.doubleValue() : baseFall.hardLockMultiplierBonus(),
-            fallDamageMaxMultiplier != null ? fallDamageMaxMultiplier.doubleValue() : baseFall.maxDamageMultiplier()
-        );
-
-        WeightConfig.OverweightDamage baseOverweight = base.overweightDamage();
-        WeightConfig.OverweightDamage overweightDamage = new WeightConfig.OverweightDamage(
-            overweightDamageEnabled != null ? overweightDamageEnabled.booleanValue() : baseOverweight.enabled(),
-            overweightDamageStartLoadPercent != null
-                ? overweightDamageStartLoadPercent.doubleValue()
-                : baseOverweight.startLoadPercent(),
-            overweightDamagePerInterval != null
-                ? overweightDamagePerInterval.doubleValue()
-                : baseOverweight.damagePerInterval(),
-            overweightDamageExtraPerLoadPercent != null
-                ? overweightDamageExtraPerLoadPercent.doubleValue()
-                : baseOverweight.extraDamagePerLoadPercent(),
-            overweightDamageHardLockBonus != null
-                ? overweightDamageHardLockBonus.doubleValue()
-                : baseOverweight.hardLockDamageBonus(),
-            overweightDamageMaxPerInterval != null
-                ? overweightDamageMaxPerInterval.doubleValue()
-                : baseOverweight.maxDamagePerInterval(),
-            overweightDamageIntervalTicks != null
-                ? overweightDamageIntervalTicks.longValue()
-                : baseOverweight.intervalTicks(),
-            overweightDamageMinHealth != null ? overweightDamageMinHealth.doubleValue() : baseOverweight.minHealth()
-        );
-
-        WeightConfig.Stamina baseStamina = base.stamina();
-        WeightConfig.Stamina stamina = new WeightConfig.Stamina(
-            staminaEnabled != null ? staminaEnabled.booleanValue() : baseStamina.enabled(),
-            staminaTotal != null ? staminaTotal.doubleValue() : baseStamina.totalStamina(),
-            staminaSprintLossRate != null ? staminaSprintLossRate.doubleValue() : baseStamina.sprintStaminaLossRate(),
-            staminaJumpLoss != null ? staminaJumpLoss.doubleValue() : baseStamina.jumpStaminaLoss(),
-            staminaGainRate != null ? staminaGainRate.doubleValue() : baseStamina.staminaGainRate(),
-            staminaExhaustionThreshold != null
-                ? staminaExhaustionThreshold.doubleValue()
-                : baseStamina.exhaustionThreshold(),
-            staminaRecoveryPercent != null ? staminaRecoveryPercent.doubleValue() : baseStamina.recoveryPercent(),
-            staminaDrainWhileRunning != null ? staminaDrainWhileRunning.booleanValue() : baseStamina.drainWhileRunning(),
-            staminaDrainOnJump != null ? staminaDrainOnJump.booleanValue() : baseStamina.drainOnJump(),
-            staminaPenalties != null ? staminaPenalties : baseStamina.penalties()
-        );
-
-        return new WeightConfig(
-            precision,
-            enableFailsafeFullScan != null ? enableFailsafeFullScan.booleanValue() : base.enableFailsafeFullScan(),
-            fullScanIntervalTicks != null ? fullScanIntervalTicks.longValue() : base.fullScanIntervalTicks(),
-            defaultCarryCapacityKg != null ? defaultCarryCapacityKg.doubleValue() : base.defaultCarryCapacityKg(),
-            hardLockWeightKg != null ? hardLockWeightKg.doubleValue() : base.hardLockWeightKg(),
-            buildResolverRules(base.resolverRules()),
-            buildGroupRules(base.inventoryGroupRules()),
-            buildEquipmentRules(base.equipmentBonusRules()),
-            movementThresholds != null ? movementThresholds : base.thresholds(),
-            fallDamage,
-            overweightDamage,
-            stamina
-        );
+    public ScriptConfigOverrides set(ConfigSchema.Scalar scalar, Object value) {
+        scalars.put(scalar, value);
+        return changed();
     }
 
     private WeightResolverRules buildResolverRules(WeightResolverRules base) {

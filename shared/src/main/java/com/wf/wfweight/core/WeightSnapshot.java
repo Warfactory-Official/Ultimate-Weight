@@ -33,4 +33,14 @@ public final class WeightSnapshot {
     public boolean hardLocked() {
         return hardLocked;
     }
+
+    /** Effect-immune view: same weight, no threshold effect, never hard locked. */
+    public WeightSnapshot withoutEffects() {
+        return new WeightSnapshot(
+            totalWeightKg,
+            carryCapacityKg,
+            ThresholdEffect.defaults(thresholdEffect.loadPercent()),
+            false
+        );
+    }
 }

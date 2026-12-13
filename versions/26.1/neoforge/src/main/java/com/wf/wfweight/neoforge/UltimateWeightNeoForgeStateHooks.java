@@ -1,5 +1,6 @@
 package com.wf.wfweight.neoforge;
 
+import com.wf.wfweight.core.StaminaState;
 import com.wf.wfweight.core.WeightSnapshot;
 import com.wf.wfweight.neoforge.attachment.StaminaAttachmentData;
 import com.wf.wfweight.neoforge.attachment.WeightAttachments;
@@ -32,26 +33,20 @@ public final class UltimateWeightNeoForgeStateHooks implements UltimateWeight121
     }
 
     @Override
-    public void onStamina(
-        ServerPlayer player,
-        double currentStamina,
-        double maxStamina,
-        boolean staminaEnabled,
-        boolean exhausted
-    ) {
+    public void onStamina(ServerPlayer player, StaminaState state) {
         player.setData(
             WeightAttachments.STAMINA.get(),
-            new StaminaAttachmentData(currentStamina, maxStamina, staminaEnabled, exhausted)
+            new StaminaAttachmentData(state.currentStamina(), state.maxStamina(), state.staminaEnabled(), state.exhausted())
         );
     }
 
     @Override
-    public UltimateWeight1211.StaminaState loadStamina(Player player) {
+    public StaminaState loadStamina(Player player) {
         StaminaAttachmentData data = player.getData(WeightAttachments.STAMINA.get());
         if (data == null || data.maxStamina() <= EPSILON) {
             return null;
         }
-        return new UltimateWeight1211.StaminaState(
+        return new StaminaState(
             data.currentStamina(),
             data.maxStamina(),
             data.staminaEnabled(),

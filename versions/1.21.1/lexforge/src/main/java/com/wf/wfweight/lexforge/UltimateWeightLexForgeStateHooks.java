@@ -1,5 +1,6 @@
 package com.wf.wfweight.lexforge;
 
+import com.wf.wfweight.core.StaminaState;
 import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.core.WeightSnapshot;
 import com.wf.wfweight.v1211.UltimateWeight1211;
@@ -35,23 +36,17 @@ public final class UltimateWeightLexForgeStateHooks implements UltimateWeight121
     }
 
     @Override
-    public void onStamina(
-        ServerPlayer player,
-        double currentStamina,
-        double maxStamina,
-        boolean staminaEnabled,
-        boolean exhausted
-    ) {
+    public void onStamina(ServerPlayer player, StaminaState state) {
         CompoundTag stamina = new CompoundTag();
-        stamina.putDouble("current", currentStamina);
-        stamina.putDouble("max", maxStamina);
-        stamina.putBoolean("enabled", staminaEnabled);
-        stamina.putBoolean("exhausted", exhausted);
+        stamina.putDouble("current", state.currentStamina());
+        stamina.putDouble("max", state.maxStamina());
+        stamina.putBoolean("enabled", state.staminaEnabled());
+        stamina.putBoolean("exhausted", state.exhausted());
         player.getPersistentData().put(STAMINA_TAG, stamina);
     }
 
     @Override
-    public UltimateWeight1211.StaminaState loadStamina(Player player) {
+    public StaminaState loadStamina(Player player) {
         CompoundTag root = player.getPersistentData();
         if (!root.contains(STAMINA_TAG, Tag.TAG_COMPOUND)) {
             return null;
@@ -60,7 +55,7 @@ public final class UltimateWeightLexForgeStateHooks implements UltimateWeight121
         if (stamina.getDouble("max") <= EPSILON) {
             return null;
         }
-        return new UltimateWeight1211.StaminaState(
+        return new StaminaState(
             stamina.getDouble("current"),
             stamina.getDouble("max"),
             stamina.getBoolean("enabled"),

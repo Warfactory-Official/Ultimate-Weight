@@ -7,7 +7,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.server.ServerLifecycleHooks;
 
 /** Game-bus event handlers for the LexForge loader, registered manually from the entrypoint. */
 public final class UltimateWeightLexForgeEvents {
@@ -16,6 +15,7 @@ public final class UltimateWeightLexForgeEvents {
 
     public static void register(IEventBus gameBus) {
         gameBus.addListener(UltimateWeightLexForgeEvents::onServerTick);
+        gameBus.addListener(UltimateWeightLexForgeEvents::onPlayerTick);
         gameBus.addListener(UltimateWeightLexForgeEvents::onPlayerLogin);
         gameBus.addListener(UltimateWeightLexForgeEvents::onPlayerLogout);
         gameBus.addListener(UltimateWeightLexForgeEvents::onPlayerRespawn);
@@ -25,8 +25,14 @@ public final class UltimateWeightLexForgeEvents {
     }
 
     private static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) {
-            UltimateWeight1211.onServerTick(ServerLifecycleHooks.getCurrentServer());
+        if (event.phase == TickEvent.Phase.START) {
+            UltimateWeight1211.onServerTickStart();
+        }
+    }
+
+    private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player) {
+            UltimateWeight1211.onPlayerTick(player);
         }
     }
 

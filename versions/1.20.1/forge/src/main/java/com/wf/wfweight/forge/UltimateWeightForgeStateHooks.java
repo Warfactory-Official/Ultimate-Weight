@@ -1,5 +1,6 @@
 package com.wf.wfweight.forge;
 
+import com.wf.wfweight.core.StaminaState;
 import com.wf.wfweight.core.WeightSnapshot;
 import com.wf.wfweight.forge.capability.UltimateWeightCapabilities1201;
 import com.wf.wfweight.v1201.UltimateWeight1201;
@@ -22,23 +23,17 @@ public final class UltimateWeightForgeStateHooks implements UltimateWeight1201.P
     }
 
     @Override
-    public void onStamina(
-        ServerPlayer player,
-        double currentStamina,
-        double maxStamina,
-        boolean staminaEnabled,
-        boolean exhausted
-    ) {
-        UltimateWeightCapabilities1201.updateStamina(player, currentStamina, maxStamina, staminaEnabled, exhausted);
+    public void onStamina(ServerPlayer player, StaminaState state) {
+        UltimateWeightCapabilities1201.updateStamina(player, state.currentStamina(), state.maxStamina(), state.staminaEnabled(), state.exhausted());
     }
 
     @Override
-    public UltimateWeight1201.StaminaState loadStamina(Player player) {
+    public StaminaState loadStamina(Player player) {
         var data = UltimateWeightCapabilities1201.get(player);
         if (data == null) {
             return null;
         }
-        return new UltimateWeight1201.StaminaState(
+        return new StaminaState(
             data.getCurrentStamina(),
             data.getMaxStamina(),
             data.isStaminaEnabled(),

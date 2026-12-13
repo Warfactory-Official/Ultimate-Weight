@@ -32,8 +32,15 @@ public final class UltimateWeightForgeEvents {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) {
-            UltimateWeight1201.onServerTick(event.getServer());
+        if (event.phase == TickEvent.Phase.START) {
+            UltimateWeight1201.onServerTickStart();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player) {
+            UltimateWeight1201.onPlayerTick(player);
         }
     }
 

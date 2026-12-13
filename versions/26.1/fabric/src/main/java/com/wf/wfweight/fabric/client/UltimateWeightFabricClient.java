@@ -4,7 +4,7 @@ import com.wf.wfweight.fabric.UltimateWeightFabricNetworking.ConfigFragmentPaylo
 import com.wf.wfweight.fabric.UltimateWeightFabricNetworking.StaminaUpdatePayload;
 import com.wf.wfweight.fabric.UltimateWeightFabricNetworking.WeightUpdatePayload;
 import com.wf.wfweight.v1211.UltimateWeight1211;
-import com.wf.wfweight.v1211.UltimateWeightConfigFile1211;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1211.client.UltimateWeightClient1211;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
@@ -48,7 +48,7 @@ public final class UltimateWeightFabricClient implements ClientModInitializer {
         );
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             UltimateWeight1211.resetClientState();
-            UltimateWeightConfigFile1211.reloadFromDisk();
+            WeightConfigFile.reloadFromDisk();
         });
     }
 }

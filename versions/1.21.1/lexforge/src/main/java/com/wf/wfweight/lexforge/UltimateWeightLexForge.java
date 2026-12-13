@@ -6,7 +6,8 @@ import com.wf.wfweight.compat.WeightCompatBootstrap;
 import com.wf.wfweight.lexforge.client.UltimateWeightLexForgeClientEvents;
 import com.wf.wfweight.runtime.UltimateWeightServices;
 import com.wf.wfweight.v1211.UltimateWeight1211;
-import com.wf.wfweight.v1211.UltimateWeightConfigFile1211;
+import com.wf.wfweight.config.TomlConfigLoader;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1211.compat.CompatContext1211;
 import com.wf.wfweight.v1211.compat.ItemNbtBridge1211;
 import net.minecraft.core.HolderLookup;
@@ -30,7 +31,7 @@ public final class UltimateWeightLexForge {
     public UltimateWeightLexForge() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
-        UltimateWeightConfigFile1211.configure(FMLPaths.CONFIGDIR.get());
+        WeightConfigFile.configure(FMLPaths.CONFIGDIR.get(), new TomlConfigLoader());
         com.wf.wfweight.v1211.WeightViews1211.install();
 
         // Discover every @CompatPlugin on the classpath (common + lexforge), gated by mod presence.

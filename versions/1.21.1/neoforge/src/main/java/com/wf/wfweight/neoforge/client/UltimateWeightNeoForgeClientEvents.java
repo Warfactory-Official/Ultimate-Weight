@@ -1,7 +1,7 @@
 package com.wf.wfweight.neoforge.client;
 
 import com.wf.wfweight.v1211.UltimateWeight1211;
-import com.wf.wfweight.v1211.UltimateWeightConfigFile1211;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1211.client.UltimateWeightClient1211;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -34,6 +34,6 @@ public final class UltimateWeightNeoForgeClientEvents {
 
     private static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         UltimateWeight1211.resetClientState();
-        UltimateWeightConfigFile1211.reloadFromDisk();
+        WeightConfigFile.reloadFromDisk();
     }
 }

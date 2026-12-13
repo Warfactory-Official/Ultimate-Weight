@@ -44,8 +44,10 @@ Keeping the registration in its own class means your mod still loads when Ultima
 ## Rules that apply to every hook
 
 - **Register once, during setup.** The registries are append-only and have no unregister.
-- **Server thread.** Modifiers are called on the server thread, and often: capacity and group limits
-  are resolved on every inventory change, stamina every tick. Keep them cheap and allocation-free.
+- **The player's own thread.** Modifiers run on the thread that ticks the player: the server thread,
+  or that player's region thread under a region-threading mod. Never touch other players or shared
+  world state from them. They run often: capacity and group limits on every inventory change,
+  stamina every tick. Keep them cheap and allocation-free.
 - **Never throw.** Return `0` for players you do not care about.
 - **The player is an `Object`.** Cast it to the loader's player type, and check `instanceof` first.
 - **Modifiers add up.** Every registered modifier is summed; none overrides another.
@@ -173,7 +175,7 @@ It beats every rule and provider, and is not configurable. Useful for loot table
 
 ## KubeJS
 
-On NeoForge with KubeJS installed, startup scripts get a global `WeightConfig`. Every call overrides
+On NeoForge (Forge on 1.20.1) with KubeJS installed, startup scripts get a global `WeightConfig`. Every call overrides
 the matching config value, and anything you do not touch keeps its config value.
 
 ```js
@@ -195,7 +197,7 @@ Availability: KubeJS has a 26.x build for 26.1 only.
 
 | Minecraft | Modifiers and providers | `@CompatPlugin` | KubeJS | Published to Maven |
 |---|---|---|---|---|
-| 1.20.1 | yes | yes | no | no |
+| 1.20.1 | yes | yes | Forge | no |
 | 1.21.1 | yes | yes | NeoForge | NeoForge snapshot |
 | 26.1 | yes | yes | NeoForge | no |
 | 26.2, 26.3 | yes | yes | no | no |

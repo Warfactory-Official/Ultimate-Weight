@@ -2,7 +2,7 @@ package com.wf.wfweight.lexforge.client;
 
 import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.v1211.UltimateWeight1211;
-import com.wf.wfweight.v1211.UltimateWeightConfigFile1211;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1211.client.UltimateWeightClient1211;
 import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.resources.ResourceLocation;
@@ -43,6 +43,6 @@ public final class UltimateWeightLexForgeClientEvents {
 
     private static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         UltimateWeight1211.resetClientState();
-        UltimateWeightConfigFile1211.reloadFromDisk();
+        WeightConfigFile.reloadFromDisk();
     }
 }

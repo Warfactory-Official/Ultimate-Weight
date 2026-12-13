@@ -48,12 +48,12 @@ public final class PlayerWeightTracker {
             ? player.carryCapacityKg()
             : config.defaultCarryCapacityKg();
         double totalWeightKg = inventoryCalculator.calculateTotalWeightKg(player.inventory());
-        ThresholdEffect thresholdEffect = resolveThreshold(totalWeightKg, carryCapacityKg);
+        ThresholdEffect thresholdEffect = threshold(totalWeightKg, carryCapacityKg);
         WeightSnapshot snapshot = new WeightSnapshot(
             totalWeightKg,
             carryCapacityKg,
             thresholdEffect,
-            totalWeightKg >= config.hardLockWeightKg()
+            isHardLocked(totalWeightKg)
         );
 
         WeightSnapshot previous = state.snapshot;
@@ -104,12 +104,12 @@ public final class PlayerWeightTracker {
             0.0D,
             state.snapshot.totalWeightKg() + (newStackWeightKg - previousStackWeightKg)
         );
-        ThresholdEffect thresholdEffect = resolveThreshold(totalWeightKg, carryCapacityKg);
+        ThresholdEffect thresholdEffect = threshold(totalWeightKg, carryCapacityKg);
         WeightSnapshot snapshot = new WeightSnapshot(
             totalWeightKg,
             carryCapacityKg,
             thresholdEffect,
-            totalWeightKg >= config.hardLockWeightKg()
+            isHardLocked(totalWeightKg)
         );
 
         WeightSnapshot previous = state.snapshot;
@@ -126,11 +126,16 @@ public final class PlayerWeightTracker {
         );
     }
 
-    public boolean canAcceptAdditionalWeight(WeightSnapshot snapshot, double additionalWeightKg) {
-        return snapshot.totalWeightKg() + additionalWeightKg < config.hardLockWeightKg();
+    /** The one hard lock predicate; pickup/transfer gates, click rollback and {@link WeightSnapshot#hardLocked} all use it. */
+    public boolean isHardLocked(double weightKg) {
+        return weightKg >= config.hardLockWeightKg() - EPSILON;
     }
 
-    private ThresholdEffect resolveThreshold(double totalWeightKg, double carryCapacityKg) {
+    public boolean canAccept(double currentWeightKg, double additionalWeightKg) {
+        return additionalWeightKg <= EPSILON || !isHardLocked(currentWeightKg + additionalWeightKg);
+    }
+
+    public ThresholdEffect threshold(double totalWeightKg, double carryCapacityKg) {
         double loadPercent = carryCapacityKg <= 0.0D ? 0.0D : totalWeightKg / carryCapacityKg;
         ThresholdEffect effect = ThresholdEffect.defaults(loadPercent);
 

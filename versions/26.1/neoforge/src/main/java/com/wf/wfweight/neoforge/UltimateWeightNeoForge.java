@@ -7,7 +7,8 @@ import com.wf.wfweight.neoforge.attachment.WeightAttachments;
 import com.wf.wfweight.neoforge.client.UltimateWeightNeoForgeClientEvents;
 import com.wf.wfweight.runtime.UltimateWeightServices;
 import com.wf.wfweight.v1211.UltimateWeight1211;
-import com.wf.wfweight.v1211.UltimateWeightConfigFile1211;
+import com.wf.wfweight.config.TomlConfigLoader;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1211.compat.CompatContext1211;
 import com.wf.wfweight.v1211.compat.ItemNbtBridge1211;
 import net.minecraft.core.HolderLookup;
@@ -28,7 +29,7 @@ public final class UltimateWeightNeoForge {
     private static final Logger LOGGER = LogManager.getLogger(UltimateWeightCommon.MOD_ID);
 
     public UltimateWeightNeoForge(IEventBus modEventBus) {
-        UltimateWeightConfigFile1211.configure(FMLPaths.CONFIGDIR.get());
+        WeightConfigFile.configure(FMLPaths.CONFIGDIR.get(), new TomlConfigLoader());
         com.wf.wfweight.v1211.WeightViews1211.install();
 
         // Discover every @CompatPlugin on the classpath (common + neoforge), gated by mod presence -

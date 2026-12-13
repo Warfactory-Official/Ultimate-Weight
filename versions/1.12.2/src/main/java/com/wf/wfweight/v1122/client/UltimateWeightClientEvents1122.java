@@ -4,7 +4,7 @@ import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.config.EquipmentBonusRules;
 import com.wf.wfweight.config.InventoryGroupRules;
 import com.wf.wfweight.core.InventoryConstraintEvaluator;
-import com.wf.wfweight.v1122.UltimateWeightConfigFile1122;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1122.UltimateWeightState1122;
 import com.wf.wfweight.v1122.WeightViews1122;
 import java.util.List;
@@ -125,7 +125,7 @@ public final class UltimateWeightClientEvents1122 {
     @SubscribeEvent
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         UltimateWeightState1122.resetClientState();
-        UltimateWeightConfigFile1122.reloadFromDisk();
+        WeightConfigFile.reloadFromDisk();
     }
 
     private static void appendTooltip(ItemStack stack, List<String> lines, EntityPlayer player) {

@@ -333,6 +333,15 @@ project(":common") {
         exclude(group = "com.mojang", module = "logging")
         exclude(group = "org.slf4j", module = "slf4j-api")
     }
+
+    plugins.withType<JavaPlugin> {
+        dependencies {
+            "testImplementation"(platform("org.junit:junit-bom:5.11.4"))
+            "testImplementation"("org.junit.jupiter:junit-jupiter")
+            "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+        }
+        tasks.withType<Test>().configureEach { useJUnitPlatform() }
+    }
 }
 
 // MDG (via prism) emits `--mixin.config wfweight.mixins.json` twice in the generated dev run args,

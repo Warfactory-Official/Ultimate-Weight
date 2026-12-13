@@ -2,7 +2,7 @@ package com.wf.wfweight.forge.client;
 
 import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.v1201.UltimateWeight1201;
-import com.wf.wfweight.v1201.UltimateWeightConfigFile1201;
+import com.wf.wfweight.config.WeightConfigFile;
 import com.wf.wfweight.v1201.client.UltimateWeightClient1201;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -36,6 +36,6 @@ public final class UltimateWeightForgeClientEvents {
     @SubscribeEvent
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         UltimateWeight1201.resetClientState();
-        UltimateWeightConfigFile1201.reloadFromDisk();
+        WeightConfigFile.reloadFromDisk();
     }
 }

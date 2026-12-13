@@ -119,6 +119,124 @@ public final class WeightConfig {
         return stamina;
     }
 
+    /** Mutable copy; {@link ConfigSchema} scalars write through it. */
+    static final class Builder {
+        int hudDecimals;
+        int tooltipDecimals;
+        int stackDecimals;
+        boolean enableFailsafeFullScan;
+        long fullScanIntervalTicks;
+        double defaultCarryCapacityKg;
+        double hardLockWeightKg;
+        WeightResolverRules resolverRules;
+        InventoryGroupRules inventoryGroupRules;
+        EquipmentBonusRules equipmentBonusRules;
+        List<ThresholdRule> thresholds;
+        boolean fallEnabled;
+        double fallStartLoadPercent;
+        double fallExtraMultiplierPerLoadPercent;
+        double fallHardLockMultiplierBonus;
+        double fallMaxDamageMultiplier;
+        boolean overweightEnabled;
+        double overweightStartLoadPercent;
+        double overweightDamagePerInterval;
+        double overweightExtraDamagePerLoadPercent;
+        double overweightHardLockDamageBonus;
+        double overweightMaxDamagePerInterval;
+        long overweightIntervalTicks;
+        double overweightMinHealth;
+        boolean staminaEnabled;
+        double staminaTotal;
+        double staminaSprintLossRate;
+        double staminaJumpLoss;
+        double staminaGainRate;
+        double staminaExhaustionThreshold;
+        double staminaRecoveryPercent;
+        boolean staminaDrainWhileRunning;
+        boolean staminaDrainOnJump;
+        List<UsagePenaltyRule> staminaPenalties;
+
+        Builder(WeightConfig from) {
+            hudDecimals = from.precision.hudDecimals();
+            tooltipDecimals = from.precision.tooltipDecimals();
+            stackDecimals = from.precision.stackDecimals();
+            enableFailsafeFullScan = from.enableFailsafeFullScan;
+            fullScanIntervalTicks = from.fullScanIntervalTicks;
+            defaultCarryCapacityKg = from.defaultCarryCapacityKg;
+            hardLockWeightKg = from.hardLockWeightKg;
+            resolverRules = from.resolverRules;
+            inventoryGroupRules = from.inventoryGroupRules;
+            equipmentBonusRules = from.equipmentBonusRules;
+            thresholds = from.thresholds;
+            fallEnabled = from.fallDamage.enabled();
+            fallStartLoadPercent = from.fallDamage.startLoadPercent();
+            fallExtraMultiplierPerLoadPercent = from.fallDamage.extraDamageMultiplierPerLoadPercent();
+            fallHardLockMultiplierBonus = from.fallDamage.hardLockMultiplierBonus();
+            fallMaxDamageMultiplier = from.fallDamage.maxDamageMultiplier();
+            overweightEnabled = from.overweightDamage.enabled();
+            overweightStartLoadPercent = from.overweightDamage.startLoadPercent();
+            overweightDamagePerInterval = from.overweightDamage.damagePerInterval();
+            overweightExtraDamagePerLoadPercent = from.overweightDamage.extraDamagePerLoadPercent();
+            overweightHardLockDamageBonus = from.overweightDamage.hardLockDamageBonus();
+            overweightMaxDamagePerInterval = from.overweightDamage.maxDamagePerInterval();
+            overweightIntervalTicks = from.overweightDamage.intervalTicks();
+            overweightMinHealth = from.overweightDamage.minHealth();
+            staminaEnabled = from.stamina.enabled();
+            staminaTotal = from.stamina.totalStamina();
+            staminaSprintLossRate = from.stamina.sprintStaminaLossRate();
+            staminaJumpLoss = from.stamina.jumpStaminaLoss();
+            staminaGainRate = from.stamina.staminaGainRate();
+            staminaExhaustionThreshold = from.stamina.exhaustionThreshold();
+            staminaRecoveryPercent = from.stamina.recoveryPercent();
+            staminaDrainWhileRunning = from.stamina.drainWhileRunning();
+            staminaDrainOnJump = from.stamina.drainOnJump();
+            staminaPenalties = from.stamina.penalties();
+        }
+
+        WeightConfig build() {
+            return new WeightConfig(
+                new Precision(hudDecimals, tooltipDecimals, stackDecimals),
+                enableFailsafeFullScan,
+                fullScanIntervalTicks,
+                defaultCarryCapacityKg,
+                hardLockWeightKg,
+                resolverRules,
+                inventoryGroupRules,
+                equipmentBonusRules,
+                thresholds,
+                new FallDamage(
+                    fallEnabled,
+                    fallStartLoadPercent,
+                    fallExtraMultiplierPerLoadPercent,
+                    fallHardLockMultiplierBonus,
+                    fallMaxDamageMultiplier
+                ),
+                new OverweightDamage(
+                    overweightEnabled,
+                    overweightStartLoadPercent,
+                    overweightDamagePerInterval,
+                    overweightExtraDamagePerLoadPercent,
+                    overweightHardLockDamageBonus,
+                    overweightMaxDamagePerInterval,
+                    overweightIntervalTicks,
+                    overweightMinHealth
+                ),
+                new Stamina(
+                    staminaEnabled,
+                    staminaTotal,
+                    staminaSprintLossRate,
+                    staminaJumpLoss,
+                    staminaGainRate,
+                    staminaExhaustionThreshold,
+                    staminaRecoveryPercent,
+                    staminaDrainWhileRunning,
+                    staminaDrainOnJump,
+                    staminaPenalties
+                )
+            );
+        }
+    }
+
     private static List<ThresholdRule> immutableThresholds(Collection<ThresholdRule> thresholds) {
         ArrayList<ThresholdRule> copy = new ArrayList<ThresholdRule>();
         if (thresholds != null) {

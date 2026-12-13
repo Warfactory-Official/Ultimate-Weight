@@ -78,6 +78,13 @@ public final class UltimateWeightCommonEvents1122 {
     }
 
     @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            UltimateWeightState1122.onServerTickStart();
+        }
+    }
+
+    @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.player instanceof EntityPlayerMP) {
             UltimateWeightState1122.onServerPlayerTick((EntityPlayerMP) event.player);

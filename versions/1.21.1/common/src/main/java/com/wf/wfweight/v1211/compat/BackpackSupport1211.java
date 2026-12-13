@@ -1,10 +1,9 @@
-package com.wf.wfweight.lexforge;
+package com.wf.wfweight.v1211.compat;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.IItemHandler;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -12,21 +11,39 @@ import java.util.Optional;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * LexForge backpack integration, fully decoupled from the backpack mods: Sophisticated Backpacks is
- * detected by registry id and Traveler's Backpack + Curios are reached through reflection, so this
- * class loads and runs safely whether or not those mods are present (the LexForge build declares no
- * backpack deps, so these paths stay inert unless such a mod is added to a pack). Mirrors the
- * NeoForge support but uses the Forge {@link IItemHandler} type and Forge's reflective LazyOptional.
+ * Backpack integration for every 1.21.1 loader, fully decoupled from the backpack mods: Sophisticated Backpacks is
+ * detected by registry id; Traveler's Backpack, Curios and the loader's item handler ({@code getSlots}/
+ * {@code getStackInSlot}, same names on NeoForge and Forge) are reached through reflection. Absent mod => inert.
+ *
+ * <p>Two things are contributed to the shared {@code WeightViews1211}:
+ * <ul>
+ *   <li>{@link #collectWorn(Player, List)} - a worn-item source so backpacks worn in Curios slots
+ *       and a Traveler's Backpack worn in its native handler are counted (the vanilla
+ *       items/armor/offhand inventory does not include them).</li>
+ *   <li>{@link #isBackpack(ItemStack)} - marks backpacks as dynamic containers so their weight is
+ *       not frozen by the component cache and an inventory-slot delta is not trusted for them.</li>
+ * </ul>
+ *
+ * <p>Stored contents: resolved by the loader's nested weight provider through the item-handler capability.
  */
 public final class BackpackSupport1211 {
     private static final String SOPHISTICATED_NAMESPACE = "sophisticatedbackpacks";
     private static final String CURIOS_API_CLASS = "top.theillusivec4.curios.api.CuriosApi";
     private static final String TB_CAPABILITY_UTILS_CLASS = "com.tiviacz.travelersbackpack.capability.CapabilityUtils";
+    private static final String[] ITEM_HANDLER_CLASSES = {
+        "net.neoforged.neoforge.items.IItemHandler",
+        "net.minecraftforge.items.IItemHandler"
+    };
     private static final String TB_ITEM_CLASS = "com.tiviacz.travelersbackpack.items.TravelersBackpackItem";
 
     private static volatile boolean curiosResolved;
     private static Method curiosGetInventory;
     private static Method curiosGetEquipped;
+
+    private static volatile boolean itemHandlerResolved;
+    private static Class<?> itemHandlerClass;
+    private static Method itemHandlerGetSlots;
+    private static Method itemHandlerGetStackInSlot;
 
     private static volatile boolean tbWornResolved;
     private static Method tbGetWearingBackpack;
@@ -80,13 +97,15 @@ public final class BackpackSupport1211 {
                 return;
             }
             Object equipped = getEquipped.invoke(handlerHolder);
-            if (!(equipped instanceof IItemHandler itemHandler)) {
+            Class<?> itemHandler = itemHandlerClass();
+            if (itemHandler == null || !itemHandler.isInstance(equipped)) {
                 return;
             }
-            for (int slot = 0; slot < itemHandler.getSlots(); slot++) {
-                ItemStack stack = itemHandler.getStackInSlot(slot);
-                if (!stack.isEmpty()) {
-                    out.add(stack);
+            int slots = ((Integer) itemHandlerGetSlots.invoke(equipped)).intValue();
+            for (int slot = 0; slot < slots; slot++) {
+                Object stack = itemHandlerGetStackInSlot.invoke(equipped, Integer.valueOf(slot));
+                if (stack instanceof ItemStack itemStack && !itemStack.isEmpty()) {
+                    out.add(itemStack);
                 }
             }
         } catch (Throwable ignored) {
@@ -103,6 +122,7 @@ public final class BackpackSupport1211 {
             if (!(raw instanceof ItemStack worn) || worn.isEmpty()) {
                 return;
             }
+            // In Curios mode the worn backpack is already enumerated above; avoid double-counting.
             for (ItemStack existing : out) {
                 if (existing == worn) {
                     return;
@@ -113,7 +133,7 @@ public final class BackpackSupport1211 {
         }
     }
 
-    /** Unwrap a Forge LazyOptional or a plain Optional reflectively. */
+    /** Curios: NeoForge => {@link Optional}, Forge => LazyOptional. */
     private static Object unwrap(Object value) {
         if (value == null) {
             return null;
@@ -160,6 +180,29 @@ public final class BackpackSupport1211 {
             return null;
         }
         return cached;
+    }
+
+    /** The present loader's {@code IItemHandler}; interface methods => no access check on private implementations. */
+    private static Class<?> itemHandlerClass() {
+        if (itemHandlerResolved) {
+            return itemHandlerClass;
+        }
+        synchronized (BackpackSupport1211.class) {
+            if (!itemHandlerResolved) {
+                for (String name : ITEM_HANDLER_CLASSES) {
+                    try {
+                        Class<?> candidate = Class.forName(name);
+                        itemHandlerGetSlots = candidate.getMethod("getSlots");
+                        itemHandlerGetStackInSlot = candidate.getMethod("getStackInSlot", int.class);
+                        itemHandlerClass = candidate;
+                        break;
+                    } catch (Throwable ignored) {
+                    }
+                }
+                itemHandlerResolved = true;
+            }
+        }
+        return itemHandlerClass;
     }
 
     private static Method travelersGetWearingBackpack() {
