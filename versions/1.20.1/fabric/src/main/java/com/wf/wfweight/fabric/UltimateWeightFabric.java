@@ -27,6 +27,7 @@ public final class UltimateWeightFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         UltimateWeightConfigFile1201.configure(FabricLoader.getInstance().getConfigDir());
+        com.wf.wfweight.v1201.WeightViews1201.install();
         // Auto-discover @CompatPlugin classes (the shared common providers). Fabric previously had
         // to register these by hand; the bootstrap now does it, so new common plugins light up here
         // for free. Curios/Traveler's worn-slot plugins are Forge-only and simply absent here.

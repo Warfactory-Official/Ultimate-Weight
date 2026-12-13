@@ -10,7 +10,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -39,7 +41,11 @@ public final class UltimateWeightFabricClient implements ClientModInitializer {
         // the stack and the line list.
         ItemTooltipCallback.EVENT.register((stack, tooltipContext, tooltipFlag, lines) ->
             UltimateWeight1211.appendTooltip(stack, lines, Minecraft.getInstance().player));
-        HudRenderCallback.EVENT.register((graphics, deltaTracker) -> UltimateWeightClient1211.renderHud(graphics));
+        HudElementRegistry.attachElementAfter(
+            VanillaHudElements.HOTBAR,
+            Identifier.fromNamespaceAndPath("wfweight", "hud"),
+            (graphics, deltaTracker) -> UltimateWeightClient1211.renderHud(graphics)
+        );
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             UltimateWeight1211.resetClientState();
             UltimateWeightConfigFile1211.reloadFromDisk();

@@ -6,7 +6,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -52,7 +52,7 @@ public abstract class AbstractContainerMenuMixin {
     private void ultimateweight$guardClick(
         int slot,
         int button,
-        ClickType clickType,
+        ContainerInput clickType,
         Player player,
         CallbackInfo callbackInfo
     ) {
@@ -84,7 +84,7 @@ public abstract class AbstractContainerMenuMixin {
     private void ultimateweight$rollbackHeavyTransfer(
         int slot,
         int button,
-        ClickType clickType,
+        ContainerInput clickType,
         Player player,
         CallbackInfo callbackInfo
     ) {

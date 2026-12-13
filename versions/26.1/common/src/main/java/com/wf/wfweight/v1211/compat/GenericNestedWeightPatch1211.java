@@ -46,10 +46,10 @@ public final class GenericNestedWeightPatch1211 implements IWeightCompatProvider
         }
 
         CompoundTag blockEntityTag = ItemNbtBridge1211.blockEntityData(stack);
-        if (blockEntityTag.contains("Items", 9)) {
-            ListTag items = blockEntityTag.getList("Items", 10);
+        ListTag items = blockEntityTag.getListOrEmpty("Items");
+        {
             for (int index = 0; index < items.size(); index++) {
-                ItemStack nested = ItemNbtBridge1211.loadStack(items.getCompound(index));
+                ItemStack nested = ItemNbtBridge1211.loadStack(items.getCompoundOrEmpty(index));
                 if (!nested.isEmpty()) {
                     total += WeightViews1211.stackWeight(nested, depth + 1);
                 }

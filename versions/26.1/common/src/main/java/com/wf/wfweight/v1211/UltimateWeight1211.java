@@ -27,7 +27,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -150,7 +150,7 @@ public final class UltimateWeight1211 {
         return message != null;
     }
 
-    public static boolean isTransferAllowedClient(Player player, int slotId, ClickType clickType, int dragType) {
+    public static boolean isTransferAllowedClient(Player player, int slotId, ContainerInput clickType, int dragType) {
         if (player == null || slotId < 0 || player.containerMenu == null) {
             return true;
         }
@@ -161,7 +161,7 @@ public final class UltimateWeight1211 {
         return isTransferAllowed(player, player.containerMenu.slots.get(slotId), clickType, dragType);
     }
 
-    public static boolean isTransferAllowed(Player player, Slot slot, ClickType clickType, int dragType) {
+    public static boolean isTransferAllowed(Player player, Slot slot, ContainerInput clickType, int dragType) {
         if (player == null || isEffectImmune(player) || slot == null) {
             return true;
         }
@@ -184,13 +184,12 @@ public final class UltimateWeight1211 {
                 addedStack.isEmpty() ? null : WeightViews1211.stack(addedStack)
             );
         if (violation != null) {
-            player.displayClientMessage(
+            player.sendOverlayMessage(
                 Component.translatable(
                     "message.wfweight.group_limit_transfer_blocked",
                     violation.label(),
                     Integer.valueOf(violation.limit())
-                ),
-                true
+                )
             );
             return false;
         }
@@ -203,7 +202,7 @@ public final class UltimateWeight1211 {
         boolean allowed =
             currentWeightKg(player) + additionalWeightKg < UltimateWeightCommon.bootstrap().config().hardLockWeightKg() - EPSILON;
         if (!allowed) {
-            player.displayClientMessage(Component.translatable("message.wfweight.transfer_blocked"), true);
+            player.sendOverlayMessage(Component.translatable("message.wfweight.transfer_blocked"));
         }
         return allowed;
     }
@@ -373,16 +372,15 @@ public final class UltimateWeight1211 {
 
         restoreMenu(serverPlayer, menu, snapshot);
         if (violation != null) {
-            serverPlayer.displayClientMessage(
+            serverPlayer.sendOverlayMessage(
                 Component.translatable(
                     "message.wfweight.group_limit_transfer_blocked",
                     violation.label(),
                     Integer.valueOf(violation.limit())
-                ),
-                true
+                )
             );
         } else {
-            serverPlayer.displayClientMessage(Component.translatable("message.wfweight.transfer_blocked"), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("message.wfweight.transfer_blocked"));
         }
         UltimateWeightCommon.bootstrap().playerWeightTracker().markDirty(serverPlayer.getStringUUID());
         syncPlayer(serverPlayer, true);
@@ -430,7 +428,7 @@ public final class UltimateWeight1211 {
             return 1.0D;
         }
         WeightConfig.Stamina stamina = UltimateWeightCommon.bootstrap().config().stamina();
-        if (player.level().isClientSide && player.isLocalPlayer()) {
+        if (player.level().isClientSide() && player.isLocalPlayer()) {
             StaminaUpdatePacket1211 staminaUpdate = UltimateWeightClientState1211.latestStamina();
             if (stamina.drainOnJump()
                 && staminaUpdate.staminaEnabled()
@@ -545,8 +543,8 @@ public final class UltimateWeight1211 {
         return new DamageSource(
             player.level()
                 .registryAccess()
-                .registryOrThrow(Registries.DAMAGE_TYPE)
-                .getHolderOrThrow(OVERWEIGHT_DAMAGE_TYPE)
+                .lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(OVERWEIGHT_DAMAGE_TYPE)
         );
     }
 
@@ -621,11 +619,11 @@ public final class UltimateWeight1211 {
         }
     }
 
-    private static double additionalWeightKg(Player player, Slot slot, ClickType clickType, int dragType) {
+    private static double additionalWeightKg(Player player, Slot slot, ContainerInput clickType, int dragType) {
         return positiveDelta(weightOf(addedStack(player, slot, clickType, dragType)) - weightOf(removedStack(player, slot, clickType, dragType)));
     }
 
-    private static ItemStack addedStack(Player player, Slot slot, ClickType clickType, int dragType) {
+    private static ItemStack addedStack(Player player, Slot slot, ContainerInput clickType, int dragType) {
         return switch (clickType) {
             case PICKUP -> pickupAddedStack(player, slot, dragType);
             case QUICK_MOVE -> quickMoveAddedStack(player, slot);
@@ -634,7 +632,7 @@ public final class UltimateWeight1211 {
         };
     }
 
-    private static ItemStack removedStack(Player player, Slot slot, ClickType clickType, int dragType) {
+    private static ItemStack removedStack(Player player, Slot slot, ContainerInput clickType, int dragType) {
         return switch (clickType) {
             case PICKUP -> pickupRemovedStack(player, slot, dragType);
             case SWAP -> swapRemovedStack(player, slot, dragType);

@@ -29,6 +29,7 @@ public final class UltimateWeightNeoForge {
 
     public UltimateWeightNeoForge(IEventBus modEventBus) {
         UltimateWeightConfigFile1211.configure(FMLPaths.CONFIGDIR.get());
+        com.wf.wfweight.v1211.WeightViews1211.install();
 
         // Discover every @CompatPlugin on the classpath (common + neoforge), gated by mod presence -
         // the nested-weight provider, the backpack worn/dynamic hooks and the storage-drawers patch
@@ -46,7 +47,7 @@ public final class UltimateWeightNeoForge {
         UltimateWeightNeoForgeNetworking.installTransport();
 
         UltimateWeightNeoForgeEvents.register(NeoForge.EVENT_BUS);
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
             UltimateWeightNeoForgeClientEvents.register();
         }
 

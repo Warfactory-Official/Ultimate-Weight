@@ -31,6 +31,7 @@ public final class UltimateWeightLexForge {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
         UltimateWeightConfigFile1211.configure(FMLPaths.CONFIGDIR.get());
+        com.wf.wfweight.v1211.WeightViews1211.install();
 
         // Discover every @CompatPlugin on the classpath (common + lexforge), gated by mod presence.
         ModPresenceChecker mods = modId -> ModList.get().isLoaded(modId);

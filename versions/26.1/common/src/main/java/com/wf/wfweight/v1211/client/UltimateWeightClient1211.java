@@ -1,8 +1,9 @@
 package com.wf.wfweight.v1211.client;
 
+import net.minecraft.client.renderer.RenderPipelines;
 import com.wf.wfweight.UltimateWeightCommon;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
@@ -25,10 +26,10 @@ public final class UltimateWeightClient1211 {
     private UltimateWeightClient1211() {
     }
 
-    public static void renderHud(GuiGraphics graphics) {
+    public static void renderHud(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
-        if (minecraft.options.hideGui || player == null || player.isPassenger()) {
+        if (HudVisibility1211.hidden(minecraft) || player == null || player.isPassenger()) {
             return;
         }
 
@@ -59,8 +60,8 @@ public final class UltimateWeightClient1211 {
         String weightText = UltimateWeightCommon.bootstrap().formatter().formatHudWeight(latest.totalWeightKg());
         int weightGroupWidth = ICON_SIZE + ICON_TEXT_GAP + minecraft.font.width(weightText);
         int weightX = leftEdge - MARGIN - weightGroupWidth;
-        graphics.blit(WEIGHT_ICON, weightX, iconY, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
-        graphics.drawString(minecraft.font, weightText, weightX + ICON_SIZE + ICON_TEXT_GAP, textY, weightColor, true);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WEIGHT_ICON, weightX, iconY, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+        graphics.text(minecraft.font, weightText, weightX + ICON_SIZE + ICON_TEXT_GAP, textY, weightColor, true);
 
         // Stamina: value [icon], to the RIGHT of the hotbar.
         var latestStamina = UltimateWeightClientState1211.latestStamina();
@@ -69,9 +70,9 @@ public final class UltimateWeightClient1211 {
             String staminaText = UltimateWeightCommon.bootstrap().formatter()
                 .formatStaminaValue(latestStamina.currentStamina());
             int staminaX = rightEdge + MARGIN;
-            graphics.drawString(minecraft.font, staminaText, staminaX, textY, staminaColor, true);
+            graphics.text(minecraft.font, staminaText, staminaX, textY, staminaColor, true);
             int iconX = staminaX + minecraft.font.width(staminaText) + ICON_TEXT_GAP;
-            graphics.blit(STAMINA_ICON, iconX, iconY, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, STAMINA_ICON, iconX, iconY, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
         }
     }
 

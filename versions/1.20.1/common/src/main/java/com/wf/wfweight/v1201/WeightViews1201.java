@@ -4,6 +4,7 @@ import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.api.WeightDataView;
 import com.wf.wfweight.api.WeightItemView;
 import com.wf.wfweight.api.WeightPlayerView;
+import com.wf.wfweight.api.WeightQueries;
 import com.wf.wfweight.api.WeightStackView;
 import com.wf.wfweight.core.ResolvedWeight;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -67,6 +68,25 @@ public final class WeightViews1201 {
             } catch (Throwable ignored) {
             }
         }
+    }
+
+    public static void install() {
+        WeightQueries.install(new WeightQueries.Backend() {
+            @Override
+            public double weightOf(Object stack) {
+                return WeightViews1201.weightOf((ItemStack) stack);
+            }
+
+            @Override
+            public double totalWeightKg(Object player) {
+                return totalWeight((Player) player);
+            }
+
+            @Override
+            public double carryCapacityKg(Object player) {
+                return player((Player) player).carryCapacityKg();
+            }
+        });
     }
 
     public static WeightPlayerView player(Player player) {

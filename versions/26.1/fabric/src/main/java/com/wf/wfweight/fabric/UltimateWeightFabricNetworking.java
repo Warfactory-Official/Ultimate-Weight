@@ -20,7 +20,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *
  * <p>The stream codecs are declared over {@link FriendlyByteBuf}; a {@code RegistryFriendlyByteBuf}
  * (which the play channel actually supplies) is a subtype, so the codecs satisfy the
- * {@code ? super RegistryFriendlyByteBuf} bound on {@link PayloadTypeRegistry#playS2C()} while the
+ * {@code ? super RegistryFriendlyByteBuf} bound on {@link PayloadTypeRegistry#clientboundPlay()} while the
  * shared packets keep their plain-buffer encode/decode.
  */
 public final class UltimateWeightFabricNetworking {
@@ -29,9 +29,9 @@ public final class UltimateWeightFabricNetworking {
 
     /** Common-side: register the three S2C payload codecs (must run on both client and server). */
     public static void registerPayloadTypes() {
-        PayloadTypeRegistry.playS2C().register(ConfigFragmentPayload.TYPE, ConfigFragmentPayload.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(WeightUpdatePayload.TYPE, WeightUpdatePayload.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(StaminaUpdatePayload.TYPE, StaminaUpdatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ConfigFragmentPayload.TYPE, ConfigFragmentPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(WeightUpdatePayload.TYPE, WeightUpdatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(StaminaUpdatePayload.TYPE, StaminaUpdatePayload.STREAM_CODEC);
     }
 
     public record ConfigFragmentPayload(ConfigFragmentPacket1211 packet) implements CustomPacketPayload {

@@ -4,12 +4,14 @@ import com.wf.wfweight.UltimateWeightCommon;
 import com.wf.wfweight.api.WeightDataView;
 import com.wf.wfweight.api.WeightItemView;
 import com.wf.wfweight.api.WeightPlayerView;
+import com.wf.wfweight.api.WeightQueries;
 import com.wf.wfweight.api.WeightStackView;
 import com.wf.wfweight.v1211.compat.ItemNbtBridge1211;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +22,7 @@ import java.util.function.Predicate;
 
 public final class WeightViews1211 {
     private static final int MAX_NESTED_DEPTH = 4;
+    private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
 
     /**
      * Extra worn-item sources contributed by the loader layer (e.g. Curios slots and a Traveler's
@@ -67,6 +70,25 @@ public final class WeightViews1211 {
             } catch (Throwable ignored) {
             }
         }
+    }
+
+    public static void install() {
+        WeightQueries.install(new WeightQueries.Backend() {
+            @Override
+            public double weightOf(Object stack) {
+                return WeightViews1211.weightOf((ItemStack) stack);
+            }
+
+            @Override
+            public double totalWeightKg(Object player) {
+                return totalWeight((Player) player);
+            }
+
+            @Override
+            public double carryCapacityKg(Object player) {
+                return player((Player) player).carryCapacityKg();
+            }
+        });
     }
 
     public static WeightPlayerView player(Player player) {
@@ -129,20 +151,19 @@ public final class WeightViews1211 {
             public Iterable<? extends WeightStackView> inventory() {
                 Inventory inventory = player.getInventory();
                 ArrayList<WeightStackView> views = new ArrayList<>(
-                        inventory.items.size() + inventory.armor.size() + inventory.offhand.size()
+                        inventory.getNonEquipmentItems().size() + ARMOR_SLOTS.length + 1
                 );
-                addStacks(views, inventory.items);
-                addStacks(views, inventory.armor);
-                addStacks(views, inventory.offhand);
+                addStacks(views, inventory.getNonEquipmentItems());
+                addStacks(views, armorStacks(player));
+                addStacks(views, List.of(player.getItemBySlot(EquipmentSlot.OFFHAND)));
                 addExtraWorn(views);
                 return views;
             }
 
             @Override
             public Iterable<? extends WeightStackView> equipped() {
-                Inventory inventory = player.getInventory();
-                ArrayList<WeightStackView> equipped = new ArrayList<>(inventory.armor.size());
-                addStacks(equipped, inventory.armor);
+                ArrayList<WeightStackView> equipped = new ArrayList<>(ARMOR_SLOTS.length);
+                addStacks(equipped, armorStacks(player));
                 addExtraWorn(equipped);
                 return equipped;
             }
@@ -159,6 +180,14 @@ public final class WeightViews1211 {
             @Override
             public double carryCapacityKg() {
                 return UltimateWeightCommon.bootstrap().constraintEvaluator().resolveCarryCapacityKg(this, player);
+            }
+
+            private static List<ItemStack> armorStacks(Player player) {
+                ArrayList<ItemStack> armor = new ArrayList<>(ARMOR_SLOTS.length);
+                for (EquipmentSlot slot : ARMOR_SLOTS) {
+                    armor.add(player.getItemBySlot(slot));
+                }
+                return armor;
             }
 
             private static void addStacks(List<WeightStackView> target, List<ItemStack> source) {
@@ -241,7 +270,7 @@ public final class WeightViews1211 {
 
         private static Collection<String> buildMatchKeys(ItemStack stack) {
             Set<String> keys = new LinkedHashSet<>();
-            stack.getTags().map(TagKey::location).forEach((location) -> keys.add(location.toString()));
+            stack.typeHolder().tags().map(TagKey::location).forEach((location) -> keys.add(location.toString()));
             return keys;
         }
     }
@@ -251,10 +280,8 @@ public final class WeightViews1211 {
         @Override
             public Double getDouble(String key) {
                 CompoundTag tag = ItemNbtBridge1211.customData(stack);
-                if (tag.contains(key, Tag.TAG_ANY_NUMERIC)) {
-                    return Double.valueOf(tag.getDouble(key));
-                }
-                return null;
+                Tag value = tag.get(key);
+                return value == null ? null : value.asDouble().orElse(null);
             }
         }
 

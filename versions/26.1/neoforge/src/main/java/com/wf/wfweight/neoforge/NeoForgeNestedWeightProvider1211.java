@@ -9,7 +9,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.OptionalDouble;
 
@@ -38,10 +40,10 @@ public final class NeoForgeNestedWeightProvider1211 implements IWeightCompatProv
 
         double total = 0.0D;
 
-        IItemHandler handler = Capabilities.ItemHandler.ITEM.getCapability(stack, null);
+        ResourceHandler<ItemResource> handler = stack.getCapability(Capabilities.Item.ITEM, ItemAccess.forStack(stack));
         if (handler != null) {
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                ItemStack nested = handler.getStackInSlot(slot);
+            for (int slot = 0; slot < handler.size(); slot++) {
+                ItemStack nested = handler.getResource(slot).toStack(handler.getAmountAsInt(slot));
                 if (!nested.isEmpty() && nested != stack) {
                     total += WeightViews1211.stackWeight(nested, depth + 1);
                 }
@@ -58,10 +60,10 @@ public final class NeoForgeNestedWeightProvider1211 implements IWeightCompatProv
         }
 
         CompoundTag blockEntityTag = ItemNbtBridge1211.blockEntityData(stack);
-        if (blockEntityTag.contains("Items", 9)) {
-            ListTag items = blockEntityTag.getList("Items", 10);
+        {
+            ListTag items = blockEntityTag.getListOrEmpty("Items");
             for (int index = 0; index < items.size(); index++) {
-                ItemStack nested = ItemNbtBridge1211.loadStack(items.getCompound(index));
+                ItemStack nested = ItemNbtBridge1211.loadStack(items.getCompoundOrEmpty(index));
                 if (!nested.isEmpty()) {
                     total += WeightViews1211.stackWeight(nested, depth + 1);
                 }

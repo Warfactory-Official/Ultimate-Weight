@@ -18,6 +18,7 @@ public final class UltimateWeightForge {
 
     public UltimateWeightForge() {
         UltimateWeightConfigFile1201.configure(FMLPaths.CONFIGDIR.get());
+        com.wf.wfweight.v1201.WeightViews1201.install();
         // Discover every @CompatPlugin on the classpath (common + forge), gated by mod presence.
         // This replaces the old hand-maintained provider list and the imperative backpack wiring -
         // ForgeNestedWeightProvider1201, the nested-weight patches, and the worn/dynamic backpack

@@ -4,7 +4,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -32,8 +33,8 @@ import net.minecraft.world.entity.LivingEntity;
 public final class BackpackSupport1211 {
     private static final String SOPHISTICATED_NAMESPACE = "sophisticatedbackpacks";
     private static final String CURIOS_API_CLASS = "top.theillusivec4.curios.api.CuriosApi";
-    private static final String TB_CAPABILITY_UTILS_CLASS = "com.tiviacz.travelersbackpack.capability.CapabilityUtils";
-    private static final String TB_ITEM_CLASS = "com.tiviacz.travelersbackpack.items.TravelersBackpackItem";
+    private static final String TB_CAPABILITY_UTILS_CLASS = "com.tiviacz.travelersbackpack.attachment.AttachmentUtils";
+    private static final String TB_ITEM_CLASS = "com.tiviacz.travelersbackpack.item.TravelersBackpackItem";
 
     private static volatile boolean curiosResolved;
     private static Method curiosGetInventory;
@@ -91,11 +92,14 @@ public final class BackpackSupport1211 {
                 return;
             }
             Object equipped = getEquipped.invoke(handlerHolder);
-            if (!(equipped instanceof IItemHandler itemHandler)) {
+            if (!(equipped instanceof ResourceHandler<?> handler)) {
                 return;
             }
-            for (int slot = 0; slot < itemHandler.getSlots(); slot++) {
-                ItemStack stack = itemHandler.getStackInSlot(slot);
+            for (int slot = 0; slot < handler.size(); slot++) {
+                if (!(handler.getResource(slot) instanceof ItemResource resource)) {
+                    return;
+                }
+                ItemStack stack = resource.toStack(handler.getAmountAsInt(slot));
                 if (!stack.isEmpty()) {
                     out.add(stack);
                 }

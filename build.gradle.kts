@@ -10,6 +10,7 @@ import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.language.jvm.tasks.ProcessResources
@@ -89,7 +90,7 @@ prism {
         parchmentMinecraftVersion = "1.21.1"
         parchmentMappingsVersion = "2024.11.17"
         neoforge {
-            loaderVersion = "21.1.222"
+            loaderVersion = "21.1.248"
             dependencies {
 
                 modCompileOnly("curse.maven:travelers-backpack-321117:8120689")
@@ -104,6 +105,8 @@ prism {
 
                 modCompileOnly("curse.maven:kubejs-238086:8083208")
                 modRuntimeOnly("curse.maven:kubejs-238086:8083208")
+                modRuntimeOnly("maven.modrinth:sophisticated-core:1.21.1-1.5.49.2524")
+                modRuntimeOnly("maven.modrinth:rhino:2101.2.8-build.91+Rhino-1.21")
 
             }
 
@@ -123,21 +126,58 @@ prism {
         }
     }
 
-    // Minecraft 26.1 - NeoForge + Fabric (ported from the 1.21.1 DataComponents implementation).
-    // Optional mod integrations (Sophisticated/Traveler's Backpacks, Storage Drawers, KubeJS) are not
-    // wired yet because those mods have no 26.1 builds; the generic item-handler / container support
-    // and the core weight + stamina systems are.
-    // MC 26.1 port (versions/26.1) is scaffolded from the 1.21.1 DataComponents implementation but not
-    // yet wired in - see the note in settings.gradle.kts. Intended config once unblocked:
-//    version("26.1") {
-//        neoforge {
-//            loaderVersion = "26.1.1.0-beta"   // blocked: prism 0.5.15 vs MDG additionalRuntimeClasspath
-//        }
-//        fabric {
-//            loaderVersion = "0.18.6"
-//            fabricApi("0.145.2+26.1.1")       // needs 26.1 API migration (ClickType, GuiGraphics)
-//        }
-//    }
+    version("26.1") {
+        neoforge {
+            loaderVersion = "26.1.2.130"
+            dependencies {
+                modRuntimeOnly("maven.modrinth:curios:15.0.0+26.1.2")
+                modRuntimeOnly("maven.modrinth:sophisticated-backpacks:26.1.2-3.26.28.2290")
+                modRuntimeOnly("maven.modrinth:sophisticated-core:26.1.2-1.5.48.2536")
+                modRuntimeOnly("maven.modrinth:travelersbackpack:26.1.2-11.2.12")
+                modRuntimeOnly("maven.modrinth:storagedrawers:26.1.0.2+neoforge")
+                modCompileOnly("maven.modrinth:kubejs:26.1.2-8.0.9+neoforge")
+                modCompileOnly("maven.modrinth:rhino:2101.2.8-build.91+Rhino-1.21")
+            }
+        }
+        fabric {
+            loaderVersion = "0.20.1"
+            fabricApi("0.155.4+26.1.2")
+        }
+    }
+
+    version("26.2") {
+        neoforge {
+            loaderVersion = "26.2.0.95"
+            dependencies {
+                modRuntimeOnly("maven.modrinth:curios:16.0.0+26.2")
+                modRuntimeOnly("maven.modrinth:sophisticated-backpacks:26.2-3.26.27.2291")
+                modRuntimeOnly("maven.modrinth:sophisticated-core:26.2-1.5.46.2537")
+                modRuntimeOnly("maven.modrinth:travelersbackpack:26.2-11.3.5")
+                modRuntimeOnly("maven.modrinth:storagedrawers:26.2.0.1+neoforge")
+            }
+        }
+        fabric {
+            loaderVersion = "0.20.1"
+            fabricApi("0.161.1+26.2")
+        }
+    }
+
+    version("26.3") {
+        neoforge {
+            loaderVersion = "26.3.0.119"
+            dependencies {
+                modRuntimeOnly("maven.modrinth:curios:17.0.2+26.3")
+                modRuntimeOnly("maven.modrinth:sophisticated-backpacks:26.3-3.26.29.2294")
+                modRuntimeOnly("maven.modrinth:sophisticated-core:26.3-1.5.48.2535")
+                modRuntimeOnly("maven.modrinth:travelersbackpack:26.3-11.4.8")
+                modRuntimeOnly("maven.modrinth:storagedrawers:26.3.0.2+neoforge")
+            }
+        }
+        fabric {
+            loaderVersion = "0.20.1"
+            fabricApi("0.169.0+26.3")
+        }
+    }
 
     // Legacy Forge 1.12.2
     version("1.12.2") {
@@ -383,11 +423,50 @@ project(":1.20.1:forge") {
 
 // Wire the @CompatPlugin annotation processor into every module that hosts plugin classes, so each
 // jar carries its own META-INF/wfweight/compat-plugins.txt index that WeightCompatBootstrap reads.
-listOf(":1.12.2", ":1.20.1:common", ":1.20.1:forge", ":1.20.1:fabric", ":1.21.1:common", ":1.21.1:neoforge", ":1.21.1:lexforge", ":1.21.1:fabric").forEach { path ->
+listOf(":1.12.2", ":1.20.1:common", ":1.20.1:forge", ":1.20.1:fabric", ":1.21.1:common", ":1.21.1:neoforge", ":1.21.1:lexforge", ":1.21.1:fabric",
+    ":26.1:common", ":26.1:neoforge", ":26.1:fabric", ":26.2:common", ":26.2:neoforge", ":26.2:fabric",
+    ":26.3:common", ":26.3:neoforge", ":26.3:fabric").forEach { path ->
     project(path) {
         plugins.withType<JavaPlugin> {
             dependencies {
                 add("annotationProcessor", project(":compat-processor"))
+            }
+        }
+    }
+}
+
+project(":26.1:neoforge") {
+    plugins.withType<JavaPlugin> {
+        extensions.configure<SourceSetContainer>("sourceSets") {
+            named("main") {
+                java.srcDir("src/kubejs/java")
+                resources.srcDir("src/kubejs/resources")
+            }
+        }
+    }
+}
+
+// 26.2/26.3 reuse the 26.1 sources. HudVisibility1211 diverges (Options.hideGui -> Gui.hud): 26.1 in src/hud, 26.2+ in
+// 26.2/common/src/main (shared by 26.3).
+project(":26.1:common") {
+    plugins.withType<JavaPlugin> {
+        extensions.configure<SourceSetContainer>("sourceSets") {
+            named("main") { java.srcDir("src/hud/java") }
+        }
+    }
+}
+listOf("26.2", "26.3").forEach { v ->
+    listOf("common", "neoforge", "fabric").forEach { m ->
+        project(":$v:$m") {
+            plugins.withType<JavaPlugin> {
+                extensions.configure<SourceSetContainer>("sourceSets") {
+                    named("main") {
+                        java.srcDir(rootDir.resolve("versions/26.1/$m/src/main/java"))
+                        if (m == "common" && v == "26.3") {
+                            java.srcDir(rootDir.resolve("versions/26.2/common/src/main/java"))
+                        }
+                    }
+                }
             }
         }
     }

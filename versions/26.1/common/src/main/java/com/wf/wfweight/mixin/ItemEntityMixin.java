@@ -21,7 +21,7 @@ public abstract class ItemEntityMixin {
         ItemEntity itemEntity = (ItemEntity) (Object) this;
         Component message = UltimateWeight1211.pickupBlockMessage(serverPlayer, itemEntity.getItem());
         if (message != null) {
-            serverPlayer.displayClientMessage(message, true);
+            serverPlayer.sendOverlayMessage(message);
             callbackInfo.cancel();
         }
     }

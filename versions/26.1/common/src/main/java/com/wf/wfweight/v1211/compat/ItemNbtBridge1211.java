@@ -1,8 +1,14 @@
 package com.wf.wfweight.v1211.compat;
 
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -47,8 +53,8 @@ public final class ItemNbtBridge1211 {
         if (stack == null || stack.isEmpty()) {
             return new CompoundTag();
         }
-        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        return data == null ? new CompoundTag() : data.copyTag();
+        TypedEntityData<BlockEntityType<?>> data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        return data == null ? new CompoundTag() : data.copyTagWithoutId();
     }
 
     /**
@@ -65,7 +71,7 @@ public final class ItemNbtBridge1211 {
             return List.of();
         }
         List<ItemStack> out = new ArrayList<>();
-        contents.nonEmptyItems().forEach(out::add);
+        contents.nonEmptyItemCopyStream().forEach(out::add);
         return out;
     }
 
@@ -78,11 +84,32 @@ public final class ItemNbtBridge1211 {
         if (provider == null) {
             return ItemStack.EMPTY;
         }
-        return ItemStack.parse(provider, tag).orElse(ItemStack.EMPTY);
+        return ItemStack.CODEC.parse(provider.createSerializationContext(NbtOps.INSTANCE), tag).result().orElse(ItemStack.EMPTY);
     }
 
     /** Cache signature reflecting the stack's data components - the 1.20.1 tag-hash analogue. */
     public static int signature(ItemStack stack) {
         return stack == null || stack.isEmpty() ? 0 : stack.getComponents().hashCode();
+    }
+
+    /** A mod's data component encoded to NBT through its own codec; null when absent or unencodable. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static CompoundTag componentTag(ItemStack stack, Identifier componentId) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        DataComponentType type = BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(componentId);
+        HolderLookup.Provider provider = registries.get();
+        if (type == null || provider == null || type.codec() == null) {
+            return null;
+        }
+        Object value = stack.get(type);
+        if (value == null) {
+            return null;
+        }
+        Object encoded = type.codec().encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), value)
+            .result()
+            .orElse(null);
+        return encoded instanceof CompoundTag tag ? tag : null;
     }
 }

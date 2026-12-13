@@ -1,7 +1,10 @@
 package com.wf.wfweight.mixin;
 
 import com.wf.wfweight.v1211.client.UltimateWeightClientState1211;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec2;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -11,28 +14,34 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LocalPlayerMixin {
     private static final double EPSILON = 0.000001D;
 
-    @Inject(method = "aiStep()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/Input;tick(ZF)V", shift = At.Shift.AFTER))
+    @Inject(method = "aiStep()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;tick()V", shift = At.Shift.AFTER))
     private void ultimateweight$clampMovementInput(CallbackInfo ci) {
         LocalPlayer player = (LocalPlayer) (Object) this;
-        if (player.input == null) {
+        ClientInput input = player.input;
+        if (input == null) {
             return;
         }
 
-        if (UltimateWeightClientState1211.latest().speedMultiplier() <= EPSILON) {
-            player.input.leftImpulse = 0.0F;
-            player.input.forwardImpulse = 0.0F;
-            player.input.left = false;
-            player.input.right = false;
-            player.input.up = false;
-            player.input.down = false;
+        Input keys = input.keyPresses;
+        boolean frozen = UltimateWeightClientState1211.latest().speedMultiplier() <= EPSILON;
+        boolean noJump = UltimateWeightClientState1211.latest().jumpMultiplier() <= EPSILON;
+        if (frozen) {
+            ((ClientInputAccessor) input).ultimateweight$setMoveVector(Vec2.ZERO);
             player.setDeltaMovement(0.0D, player.getDeltaMovement().y, 0.0D);
             if (player.isSprinting()) {
                 player.setSprinting(false);
             }
         }
-
-        if (UltimateWeightClientState1211.latest().jumpMultiplier() <= EPSILON) {
-            player.input.jumping = false;
+        if (frozen || noJump) {
+            input.keyPresses = new Input(
+                !frozen && keys.forward(),
+                !frozen && keys.backward(),
+                !frozen && keys.left(),
+                !frozen && keys.right(),
+                !noJump && keys.jump(),
+                keys.shift(),
+                keys.sprint()
+            );
         }
     }
 

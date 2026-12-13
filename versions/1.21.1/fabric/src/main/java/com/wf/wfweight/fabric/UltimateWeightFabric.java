@@ -27,6 +27,7 @@ public final class UltimateWeightFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         UltimateWeightConfigFile1211.configure(FabricLoader.getInstance().getConfigDir());
+        com.wf.wfweight.v1211.WeightViews1211.install();
 
         // Auto-discover @CompatPlugin classes (the shared common providers). The Forge-family loaders
         // add worn-slot/dynamic-backpack plugins that reach the Forge item-handler capability; on

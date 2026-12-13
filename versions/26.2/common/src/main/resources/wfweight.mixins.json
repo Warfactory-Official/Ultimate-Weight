@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "package": "com.wf.wfweight.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "AbstractContainerMenuMixin",
+    "ItemEntityMixin",
+    "LivingEntityMixin",
+    "SophisticatedBackpackContentsMixin"
+  ],
+  "client": [
+    "ClientInputAccessor",
+    "InventoryMixin",
+    "LocalPlayerMixin",
+    "MultiPlayerGameModeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

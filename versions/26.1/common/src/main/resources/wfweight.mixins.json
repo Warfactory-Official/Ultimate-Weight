@@ -9,6 +9,7 @@
     "SophisticatedBackpackContentsMixin"
   ],
   "client": [
+    "ClientInputAccessor",
     "InventoryMixin",
     "LocalPlayerMixin",
     "MultiPlayerGameModeMixin"
