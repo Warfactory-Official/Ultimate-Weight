@@ -29,4 +29,12 @@ cp "$src" wfweight.jar
 ''',
         filesCmd: 'echo wfweight.jar',
     ],
+    modRelease: [
+        versionCmd: "grep '^publish_version=' gradle.properties | cut -d= -f2- | tr -d '[:space:]'",
+        build: '--no-daemon -PmodVersion=@VERSION@ collectReleaseJars',
+        publish: '--no-daemon -PmodVersion=@VERSION@ publishAllMods',
+        collect: 'mkdir -p dist && cp build/release/*.jar dist/',
+        name: 'Warfactory: Ultimate Weight @VERSION@',
+        latest: false,
+    ],
 )

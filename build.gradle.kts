@@ -571,3 +571,5 @@ project(":1.21.1:lexforge") {
         }
     }
 }
+
+apply(from = "gradle/publish.gradle.kts")
