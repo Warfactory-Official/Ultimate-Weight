@@ -1,6 +1,8 @@
 pluginManagement {
     repositories {
         maven { url = uri("https://maven.leclowndu93150.dev/releases") }
+        // Central 429s GitHub runners on cache miss; portal redirects there.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         gradlePluginPortal()
         mavenCentral()
         maven { url = uri("https://maven.fabricmc.net/") }

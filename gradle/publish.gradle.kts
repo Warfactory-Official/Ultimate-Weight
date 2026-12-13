@@ -26,7 +26,11 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
 buildscript {
-    repositories { gradlePluginPortal() }
+    repositories {
+        // Central 429s GitHub runners on cache miss; portal redirects there.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+        gradlePluginPortal()
+    }
     dependencies { classpath("me.modmuss50:mod-publish-plugin:2.2.1") }
 }
 

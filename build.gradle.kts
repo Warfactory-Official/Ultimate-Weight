@@ -17,6 +17,15 @@ import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 
+// Central 429s GitHub runners on cache miss => same artifacts from Google's mirror.
+allprojects {
+    repositories.withType<MavenArtifactRepository>().configureEach {
+        if (url.host == "repo.maven.apache.org") {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
+    }
+}
+
 group = "com.wf.wfweight"
 version = providers.gradleProperty("modVersion").orElse("1.0.0").get()
 
