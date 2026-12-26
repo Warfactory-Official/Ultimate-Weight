@@ -4,6 +4,7 @@ license = "${license}"
 
 [[mods]]
 modId = "${mod_id}"
+logoFile = "wfweight_logo.png"
 version = "${version}"
 displayName = "${mod_name}"
 description = '''${description}'''

@@ -41,7 +41,7 @@ val modName = setting("name").ifEmpty { error("publish_name missing") }
 val modrinthProject = setting("modrinth_project")
 val curseforgeProject = setting("curseforge_project")
 val dryRunSwitch = providers.gradleProperty("publish.dryRun").map(String::toBoolean).orElse(false)
-val curseforgeApiKey = providers.environmentVariable("CURSEFORGE_API_KEY").orElse(providers.gradleProperty("curseforge.apiKey"))
+val curseforgeApiKey = providers.environmentVariable("CURSEFORGE_API_KEY").filter { it.isNotBlank() }.orElse(providers.gradleProperty("curseforge.apiKey"))
 
 val loaders = setOf("fabric", "forge", "neoforge", "lexforge")
 val skipped = list("skip").toSet()
