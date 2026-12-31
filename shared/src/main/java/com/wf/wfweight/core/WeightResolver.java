@@ -31,6 +31,7 @@ public final class WeightResolver {
 
     public ResolvedWeight resolve(WeightStackView stack) {
         Integer previousDepth = WeightResolutionContext.setDepth(stack == null ? 0 : stack.resolutionDepth());
+        boolean outerUncacheable = WeightResolutionContext.beginCacheable();
         try {
             if (stack == null) {
                 return defaultWeight(0);
@@ -65,10 +66,13 @@ public final class WeightResolver {
             Object nativeStack = stack.unwrap();
             if (nativeStack != null) {
                 for (IWeightCompatProvider provider : WeightCompatRegistry.providers()) {
+                    if (!cacheable(provider, nativeStack)) {
+                        WeightResolutionContext.markUncacheable();
+                    }
                     OptionalDouble resolved = resolveCompat(provider, nativeStack);
                     if (resolved.isPresent()) {
                         double weight = resolved.getAsDouble();
-                        if (complexKey != null && !complexKey.isEmpty()) {
+                        if (complexKey != null && !complexKey.isEmpty() && !WeightResolutionContext.uncacheable()) {
                             complexCache.put(complexKey, Double.valueOf(weight));
                         }
                         return new ResolvedWeight(
@@ -81,11 +85,12 @@ public final class WeightResolver {
                 }
             }
 
-            if (complexKey != null && !complexKey.isEmpty()) {
+            if (complexKey != null && !complexKey.isEmpty() && !WeightResolutionContext.uncacheable()) {
                 complexCache.put(complexKey, Double.valueOf(COMPAT_MISS));
             }
             return resolveConfigured(stack);
         } finally {
+            WeightResolutionContext.endCacheable(outerUncacheable);
             WeightResolutionContext.restoreDepth(previousDepth);
         }
     }
@@ -132,6 +137,14 @@ public final class WeightResolver {
         }
 
         return defaultWeight(stack.count());
+    }
+
+    private static boolean cacheable(IWeightCompatProvider provider, Object stack) {
+        try {
+            return provider == null || provider.cacheable(stack);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static OptionalDouble resolveCompat(IWeightCompatProvider provider, Object stack) {

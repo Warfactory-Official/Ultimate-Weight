@@ -94,6 +94,19 @@ public final class ItemNbtBridge1211 {
 
     /** Cache signature reflecting the stack's data components - the 1.20.1 tag-hash analogue. */
     public static int signature(ItemStack stack) {
-        return stack == null || stack.isEmpty() ? 0 : stack.getComponents().hashCode();
+        if (stack == null || stack.isEmpty()) {
+            return 0;
+        }
+        int hash = stack.getComponents().hashCode();
+        // Vanilla hashes ItemContainerContents before filling it: equal sizes => equal hash.
+        ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
+        if (contents != null) {
+            for (ItemStack nested : contents.nonEmptyItems()) {
+                hash = 31 * hash + nested.getItem().hashCode();
+                hash = 31 * hash + nested.getCount();
+                hash = 31 * hash + signature(nested);
+            }
+        }
+        return hash;
     }
 }

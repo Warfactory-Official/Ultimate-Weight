@@ -71,6 +71,49 @@ class WeightResolverTest {
     }
 
     @Test
+    void uncacheableContentsKeepTheirContainerUncached() {
+        WeightCompatRegistry.clear();
+        double[] disk = {0.0D};
+        Object diskRaw = new Object();
+        WeightResolver resolver = new WeightResolver(configWithRules(WeightResolverRules.empty()));
+        WeightCompatRegistry.register(new IWeightCompatProvider() {
+            @Override
+            public OptionalDouble getUnitWeight(Object stack) {
+                if (stack == diskRaw) {
+                    return disk[0] > 0.0D ? OptionalDouble.of(disk[0]) : OptionalDouble.empty();
+                }
+                return OptionalDouble.of(1.0D + resolver.resolve(nested("disk", diskRaw, 1)).singleItemWeightKg());
+            }
+
+            @Override
+            public boolean cacheable(Object stack) {
+                return stack != diskRaw;
+            }
+
+            @Override
+            public int getPriority() {
+                return 100;
+            }
+        });
+        TestStack crate = nested("crate", new Object(), 0);
+
+        Assertions.assertEquals(1.0D, resolver.resolve(crate).singleItemWeightKg());
+        Assertions.assertEquals(0.0D, resolver.resolve(nested("disk", diskRaw, 0)).singleItemWeightKg());
+        disk[0] = 50.0D;
+        Assertions.assertEquals(51.0D, resolver.resolve(crate).singleItemWeightKg());
+        Assertions.assertEquals(50.0D, resolver.resolve(nested("disk", diskRaw, 0)).singleItemWeightKg());
+    }
+
+    private static TestStack nested(String id, Object raw, int depth) {
+        return new TestStack(new TestItem("test:" + id, Collections.<String>emptySet()), 1, 0, id, raw, null) {
+            @Override
+            public int resolutionDepth() {
+                return depth;
+            }
+        };
+    }
+
+    @Test
     void configuredRulesResolveExactWildcardAndDictionaryInOrder() {
         WeightCompatRegistry.clear();
 
@@ -178,7 +221,7 @@ class WeightResolverTest {
         }
     }
 
-    private static final class TestStack implements WeightStackView {
+    private static class TestStack implements WeightStackView {
         private final WeightItemView item;
         private final int count;
         private final int metadata;
